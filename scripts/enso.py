@@ -1,0 +1,144 @@
+"""Package Histeclipse's NOAA monthly anomalies or verify published releases offline."""
+
+import argparse
+import hashlib
+import json
+import re
+import struct
+from collections import defaultdict
+from pathlib import Path
+
+SITE = Path("docs")
+SERIES = {
+    "enso-ersst": ("huang2025ersst6", "1854-01", (181, 91)),
+    "enso-sst": ("huang2021oisst", "1981-09", (361, 181)),
+}
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def encode(value):
+    return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
+def months(first, last):
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", last) or last < first:
+        raise ValueError("Invalid end month")
+    while first <= last:
+        yield first
+        year, month = map(int, first.split("-"))
+        first = f"{year + (month == 12):04}-{month % 12 + 1:02}"
+
+
+def validate_image(raw, size):
+    if not 24 <= len(raw) <= 65536 or raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("Invalid PNG or size")
+    if raw[12:16] != b"IHDR" or struct.unpack(">II", raw[16:24]) != size:
+        raise ValueError("Unexpected grid")
+
+
+def put(path, data, build):
+    if build and not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            stream.write(data)
+    elif path.read_bytes() != data:
+        raise ValueError(f"Content mismatch at {path}")
+
+
+def release(root, version, source=None):
+    """A correction gets a new manifest. Every PNG is stored once across all versions."""
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric release")
+    folder = root / version
+    build = source is not None
+    if build and folder.exists():
+        raise FileExistsError(folder)
+    entries = []
+    objects = set()
+
+    def dataset(name, data):
+        filename = name + ".json"
+        put(folder / filename, data, build)
+        entries.append(dict(id=name, file=filename, bytes=len(data), sha256=digest(data)))
+
+    for series, (credit, first, size) in SERIES.items():
+        header = (source / series / "index.json" if build else folder / f"{series}.json").read_bytes()
+        info = json.loads(header)
+        if (info["sources"] != [credit] or info["first"] != first or
+                (info["columns"], info["rows"]) != size or info["bound"] != 4 or
+                info["units"] != "°C" or info["files"] != "YYYY-MM.png" or
+                (series == "enso-ersst" and info["last"] != "1981-08")):
+            raise ValueError(f"Unexpected metadata in {series}")
+        dates = list(months(first, info["last"]))
+        if build and sorted(p.stem for p in (source / series).glob("*.png")) != dates:
+            raise ValueError(f"Missing or extra month in {series}")
+        dataset(series, header)
+        groups = defaultdict(list)
+        for date in dates:
+            groups[date[:3] + "0"].append(date)
+        for decade, group in groups.items():
+            name = f"{series}-{decade}"
+            rows = []
+            if not build:
+                stored = json.loads((folder / f"{name}.json").read_bytes())["months"]
+            for i, date in enumerate(group):
+                if build:
+                    raw = (source / series / f"{date}.png").read_bytes()
+                    sha = digest(raw)
+                else:
+                    sha = stored[i][2]
+                    if not re.fullmatch("[0-9a-f]{64}", sha):
+                        raise ValueError("Invalid digest")
+                    raw = (root / "objects" / f"{sha}.png").read_bytes()
+                    if digest(raw) != sha:
+                        raise ValueError(f"Corrupt image for {date}")
+                validate_image(raw, size)
+                path = root / "objects" / f"{sha}.png"
+                if build:
+                    put(path, raw, True)
+                objects.add(path)
+                rows.append([date, len(raw), sha])
+            dataset(name, encode(dict(schemaVersion=1, sources=[credit], months=rows)))
+    manifest = encode(dict(schemaVersion=1, source="earth", release=version, datasets=entries))
+    if len(manifest) > 65536 or any(e["bytes"] > 1048576 for e in entries):
+        raise ValueError("Release exceeds reader limits")
+    put(folder / "manifest.json", manifest, build)
+    if {p.name for p in folder.iterdir()} != {"manifest.json", *(e["file"] for e in entries)}:
+        raise ValueError("Unexpected release files")
+    print(version, digest(manifest), len(objects), "unique PNGs")
+    return objects
+
+
+def verify(site):
+    paths = list(site.rglob("*"))
+    if any(p.is_symlink() for p in paths):
+        raise ValueError("Symlink in published files")
+    root = site / "releases"
+    expected = set()
+    for folder in sorted(root.iterdir()):
+        if folder.name != "objects":
+            expected.update(release(root, folder.name))
+    if not expected or expected != set((root / "objects").iterdir()):
+        raise ValueError("Empty release or unreferenced objects")
+    files = [p for p in paths if p.is_file()]
+    total = sum(p.stat().st_size for p in files)
+    print(f"{len(files):,} files, {total:,} bytes")
+    if total > 750_000_000:
+        raise ValueError("Earth exceeds its 750 MB budget")
+    if total > 550_000_000:
+        print("::warning::Earth exceeds 550 MB")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build", metavar="VERSION")
+    parser.add_argument("--from-data", type=Path)
+    args = parser.parse_args()
+    if bool(args.build) != bool(args.from_data):
+        parser.error("Use --build and --from-data together")
+    if args.build:
+        release(SITE / "releases", args.build, args.from_data)
+    verify(SITE)
