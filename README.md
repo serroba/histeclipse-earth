@@ -2,6 +2,12 @@
 
 [Terrain and monthly ocean maps](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
+## Before adding a dataset
+
+Use [the viewer's placement guide](https://github.com/serroba/histeclipse/blob/main/docs/scientific-providers.md#choosing-where-data-lives). For new data, recommend a repository for each part. If the user has not already specified or approved the destination, ask once for confirmation before importing or publishing. Give estimated bytes including old versions, requests and transfer per visit and per month, rights and fallback.
+
+Keep common numbers, navigation, indexes and coarse maps in the Cloudflare-fronted viewer. Send optional Earth detail here on demand via GitHub Pages. Space data belongs with [Universe](https://github.com/serroba/histeclipse-universe). Keep raw inputs in the archive. Check [Pages bandwidth and site limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) separately for each site. Direct requests here bypass viewer analytics. Avoid bulk prefetch and never enable metered services or overages without explicit approval and a spending limit.
+
 ## Reproduce ENSO 1.0.0
 
 The source is the [pinned Histeclipse tree](https://github.com/serroba/histeclipse/tree/90b9f2d955224f7a545ef93b74c2c88e4cbbe7ef/public/data). The original processing steps are in its [pipeline](https://github.com/serroba/histeclipse/blob/90b9f2d955224f7a545ef93b74c2c88e4cbbe7ef/docs/rebuild.md). The publisher copies both NOAA headers and all 2,074 derived PNGs byte for byte. Keep raw downloads in the archive. Read [the credits](docs/index.html) and the series headers for units, changes and terms.

@@ -2,6 +2,12 @@
 
 Read [the storage epic](https://github.com/serroba/histeclipse/issues/1996), [Earth tasks](https://github.com/serroba/histeclipse/issues/1900) and [the viewer handoff](https://github.com/serroba/histeclipse/blob/main/docs/scientific-providers.md) before importing data. Update these notes and the epic after each rollout.
 
+## Before adding a dataset
+
+Use [the viewer's placement guide](https://github.com/serroba/histeclipse/blob/main/docs/scientific-providers.md#choosing-where-data-lives). For new data, recommend a repository for each part. If the user has not already specified or approved the destination, ask once for confirmation before importing or publishing. Give estimated bytes including old versions, requests and transfer per visit and per month, rights and fallback.
+
+Keep common numbers, navigation, indexes and coarse maps in the Cloudflare-fronted viewer. Send optional Earth detail here on demand via GitHub Pages. Space data belongs with [Universe](https://github.com/serroba/histeclipse-universe). Keep raw inputs in the archive. Check [Pages bandwidth and site limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) separately for each site. Direct requests here bypass viewer analytics. Avoid bulk prefetch and never enable metered services or overages without explicit approval and a spending limit.
+
 - This repository serves derived files. The [viewer](https://github.com/serroba/histeclipse) owns the pipeline, registry, catalogue, URL pins and UI. Keep raw downloads outside both repositories.
 - NOAA ENSO, IAP currents and level 4 terrain have independent releases. See [the publisher guide](README.md). Never edit an existing release, remove old objects or recopy unchanged PNGs or WebPs.
 - **Hold IAP v4.2 temperature**, including the ENSO equatorial section and deep maps. The currents licence covers currents only. Require evidence covering the exact anomaly archives and dates before any public push. See [the v4.2 record](https://msdc.qdio.ac.cn/data/metadata-special-detail?id=1746836580808540162&otherId=1746836581001478146).
