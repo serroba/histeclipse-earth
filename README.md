@@ -6,7 +6,13 @@
 
 Use [the viewer's placement guide](https://github.com/serroba/histeclipse/blob/main/docs/scientific-providers.md#choosing-where-data-lives). For new data, recommend a repository for each part. If the user has not already specified or approved the destination, ask once for confirmation before importing or publishing. Give estimated bytes including old versions, requests and transfer per visit and per month, rights and fallback.
 
-Keep common numbers, navigation, indexes and coarse maps in the Cloudflare-fronted viewer. Send optional Earth detail here on demand via GitHub Pages. Space data belongs with [Universe](https://github.com/serroba/histeclipse-universe). Keep raw inputs in the archive. Check [Pages bandwidth and site limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) separately for each site. Direct requests here bypass viewer analytics. Avoid bulk prefetch and never enable metered services or overages without explicit approval and a spending limit.
+Keep common numbers, navigation, indexes and coarse maps in the Cloudflare-fronted viewer. Send optional Earth detail here on demand via GitHub Pages. Space data belongs with [Universe](https://github.com/serroba/histeclipse-universe). Keep raw inputs in the archive. Check [Pages bandwidth and site limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) separately for each site. Direct requests here bypass Cloudflare. Avoid bulk prefetch and never enable metered services or overages without explicit approval and a spending limit.
+
+## Bandwidth monitoring
+
+Open the viewer’s [daily Bandwidth run](https://github.com/serroba/histeclipse/actions/workflows/bandwidth.yml) and check the **earth** rows. Ordinary startup should make zero requests here. The level 4 terrain close-up is a repeatable sample. Estimate ocean animation and panning separately. Run the check again after the viewer adopts a new pin.
+
+Follow the [bandwidth guide](https://github.com/serroba/histeclipse/blob/main/docs/scientific-providers.md#bandwidth-monitoring) for the rolling 30-day Honeycomb query. Filter `bandwidth.site = earth` and report body bytes, measured responses and total observed fetches. Missing sizes are unknown. Browser cache hits can repeat and direct downloads outside the viewer are invisible. Cloudflare only sees the viewer. Keep the provider static and avoid adding analytics scripts, keys or duplicate jobs here.
 
 ## PR storage report
 

@@ -6,7 +6,7 @@ Read [the storage epic](https://github.com/serroba/histeclipse/issues/1996), [Ea
 
 Use [the viewer's placement guide](https://github.com/serroba/histeclipse/blob/main/docs/scientific-providers.md#choosing-where-data-lives). For new data, recommend a repository for each part. If the user has not already specified or approved the destination, ask once for confirmation before importing or publishing. Give estimated bytes including old versions, requests and transfer per visit and per month, rights and fallback.
 
-Keep common numbers, navigation, indexes and coarse maps in the Cloudflare-fronted viewer. Send optional Earth detail here on demand via GitHub Pages. Space data belongs with [Universe](https://github.com/serroba/histeclipse-universe). Keep raw inputs in the archive. Check [Pages bandwidth and site limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) separately for each site. Direct requests here bypass viewer analytics. Avoid bulk prefetch and never enable metered services or overages without explicit approval and a spending limit.
+Keep common numbers, navigation, indexes and coarse maps in the Cloudflare-fronted viewer. Send optional Earth detail here on demand via GitHub Pages. Space data belongs with [Universe](https://github.com/serroba/histeclipse-universe). Keep raw inputs in the archive. Check [Pages bandwidth and site limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) separately for each site. Direct requests here bypass Cloudflare. Avoid bulk prefetch and never enable metered services or overages without explicit approval and a spending limit.
 
 - This repository serves derived files. The [viewer](https://github.com/serroba/histeclipse) owns the pipeline, registry, catalogue, URL pins and UI. Keep raw downloads outside both repositories.
 - NOAA ENSO, IAP currents and level 4 terrain have independent releases. See [the publisher guide](README.md). Never edit an existing release, remove old objects or recopy unchanged PNGs or WebPs.
@@ -14,6 +14,10 @@ Keep common numbers, navigation, indexes and coarse maps in the Cloudflare-front
 - **Terrain** — Publish only the sparse level 4 using [the relief instructions](README.md#terrain). The viewer keeps its manifest and complete levels 2 and 3. Test a direct close-up with Earth offline before updating the viewer. Preserve missing coordinates, lossless WebP pixels, two-cell overlaps and the longitude wrap.
 - Run `python3 -B scripts/enso.py` and `python3 -B -m unittest discover -s tests -v`. Report site size including old releases. Earth warns at 550 MB and fails above 750 MB.
 - Merge the Earth PR after verification. Wait for Pages, check CORS and byte equality from the viewer origin, then open the viewer pin PR. Test failed requests, retry, mobile and rollback before removing bundled files. The existing Earth release path needs no Cloudflare change.
+
+## Before changing transfer volume
+
+Read [the bandwidth monitor](README.md#bandwidth-monitoring). Check both the daily level 4 terrain close-up sample and observed `bandwidth.site = earth` demand. Include the dates, coverage and estimated 30-day change in the PR. Investigate a failed sample or a forecast of 75 GB per site before expanding. Reduce prefetch or detail and preserve fallback. Never treat absent readings as unused capacity.
 
 ## Storage checks for every PR
 
