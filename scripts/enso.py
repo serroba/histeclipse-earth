@@ -9,6 +9,8 @@ from collections import defaultdict
 from pathlib import Path
 
 SITE = Path("docs")
+WARNING = 550_000_000
+BUDGET = 750_000_000
 SERIES = {
     "enso-ersst": ("huang2025ersst6", "1854-01", (181, 91)),
     "enso-sst": ("huang2021oisst", "1981-09", (361, 181)),
@@ -215,9 +217,9 @@ def verify(site):
     files = [p for p in paths if p.is_file()]
     total = sum(p.stat().st_size for p in files)
     print(f"{len(files):,} files, {total:,} bytes")
-    if total > 750_000_000:
+    if total > BUDGET:
         raise ValueError("Earth exceeds its 750 MB budget")
-    if total > 550_000_000:
+    if total > WARNING:
         print("::warning::Earth exceeds 550 MB")
 
 

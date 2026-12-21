@@ -8,6 +8,18 @@ Use [the viewer's placement guide](https://github.com/serroba/histeclipse/blob/m
 
 Keep common numbers, navigation, indexes and coarse maps in the Cloudflare-fronted viewer. Send optional Earth detail here on demand via GitHub Pages. Space data belongs with [Universe](https://github.com/serroba/histeclipse-universe). Keep raw inputs in the archive. Check [Pages bandwidth and site limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) separately for each site. Direct requests here bypass viewer analytics. Avoid bulk prefetch and never enable metered services or overages without explicit approval and a spending limit.
 
+## PR storage report
+
+Every pull request gets a **Pages storage** summary in **Checks → Verify and publish**. See the **Report Pages storage and growth** step for the same figures. The job compares every file under `docs/` in the proposed merge with the exact base commit, including retained releases. It lists file counts, signed changes in uncompressed bytes, remaining space, the five largest groups and the five biggest changes including deletions. Git history and monthly bandwidth are separate.
+
+Earth warns above 550,000,000 bytes and fails above 750,000,000. Count shared objects once. Publishing a correction should add only new objects and metadata. Use [the viewer's placement guide](https://github.com/serroba/histeclipse/blob/main/docs/scientific-providers.md#choosing-where-data-lives) before adding data. Explain significant growth and the remaining budget in the PR.
+
+To compare your working tree with a current local `origin/main` on Python 3.10+, run
+
+```sh
+python3 -B -m scripts.site_size --base "$(git rev-parse origin/main)"
+```
+
 ## Reproduce ENSO 1.0.0
 
 The source is the [pinned Histeclipse tree](https://github.com/serroba/histeclipse/tree/90b9f2d955224f7a545ef93b74c2c88e4cbbe7ef/public/data). The original processing steps are in its [pipeline](https://github.com/serroba/histeclipse/blob/90b9f2d955224f7a545ef93b74c2c88e4cbbe7ef/docs/rebuild.md). The publisher copies both NOAA headers and all 2,074 derived PNGs byte for byte. Keep raw downloads in the archive. Read [the credits](docs/index.html) and the series headers for units, changes and terms.
