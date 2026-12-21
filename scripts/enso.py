@@ -1,4 +1,4 @@
-"""Package Histeclipse's monthly ocean maps or verify published releases offline."""
+"""Package Histeclipse's ocean maps and relief or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -48,10 +48,72 @@ def put(path, data, build):
         raise ValueError(f"Content mismatch at {path}")
 
 
+def validate_relief(raw):
+    """Lossless WebP with a 675-cell core and two neighbours on each side."""
+    if (not 25 <= len(raw) <= 1048576 or raw[:4] != b"RIFF" or
+            int.from_bytes(raw[4:8], "little") != len(raw) - 8 or
+            raw[8:16] != b"WEBPVP8L" or raw[20] != 47):
+        raise ValueError("Expected lossless WebP")
+    size = int.from_bytes(raw[21:25], "little")
+    if (size & 16383, (size >> 14) & 16383) != (678, 678):
+        raise ValueError("Unexpected relief dimensions")
+
+
+def relief(root, folder, source, dataset):
+    """Publish only the sparse 1-minute level. The grid also describes the local parents."""
+    grid = (source / "manifest.json" if source else folder / "relief-grid.json").read_bytes()
+    info = json.loads(grid)
+    level = info["levels"][-1]
+    if (info["tileSize"] != 675 or info["border"] != 2 or info["offset"] != 11000 or
+            info["water"] != dict(ocean=255, lake=128, land=0) or
+            (level["z"], level["columns"], level["rows"]) != (4, 32, 16) or
+            info["path"] != "{z}/{x}/{y}.webp" or "ETOPO 2022" not in info["credit"] or
+            "Natural Earth" not in info["credit"]):
+        raise ValueError("Unexpected relief grid")
+    dataset("relief-grid", grid)
+    cells = {(x, y) for x in range(32) for y in range(16)}
+    missing = set(level["missing"])
+    if len(missing) != len(level["missing"]) or not missing <= {f"{x}/{y}" for x, y in cells}:
+        raise ValueError("Invalid sparse coordinates")
+    keys = sorted((x, y) for x, y in cells if f"{x}/{y}" not in missing)
+    if not keys:
+        raise ValueError("Empty relief level")
+    if source:
+        paths = {source / f"4/{x}/{y}.webp" for x, y in keys}
+        if paths != set((source / "4").rglob("*.webp")):
+            raise ValueError("Missing or extra relief tile")
+    else:
+        stored = json.loads((folder / "relief-4.json").read_bytes())["tiles"]
+        if len(stored) != len(keys):
+            raise ValueError("Wrong relief tile count")
+    objects = set()
+    rows = []
+    for i, (x, y) in enumerate(keys):
+        if source:
+            raw = (source / f"4/{x}/{y}.webp").read_bytes()
+            sha = digest(raw)
+        else:
+            sha = stored[i][3]
+            if not re.fullmatch("[0-9a-f]{64}", sha):
+                raise ValueError("Invalid tile digest")
+            raw = (root / "objects" / f"{sha}.webp").read_bytes()
+            if digest(raw) != sha:
+                raise ValueError(f"Corrupt relief tile {x}/{y}")
+        validate_relief(raw)
+        path = root / "objects" / f"{sha}.webp"
+        if source:
+            put(path, raw, True)
+        objects.add(path)
+        rows.append([x, y, len(raw), sha])
+    dataset("relief-4", encode(dict(schemaVersion=1, sources=["etopo2022", "naturalEarth"],
+                                    level=4, tiles=rows)))
+    return objects
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:currents-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected an ENSO or currents release")
+    if not re.fullmatch(r"(?:(?:currents|relief)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents or relief release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -96,7 +158,11 @@ def release(root, version, source=None):
                 rows.append([date, len(raw), sha])
             dataset(name, encode(dict(schemaVersion=1, sources=[credit], months=rows)))
 
-    if currents:
+    if version.startswith("relief-"):
+        provider = "relief"
+        objects = relief(root, folder, source, dataset)
+    elif currents:
+        provider = "currents"
         header = (source / "ocean-currents/index.json" if build else folder / "ocean-currents.json").read_bytes()
         info = json.loads(header)
         depths = [{"id": "surface", "metres": 1, "bound": 1}, {"id": "1500m", "metres": 1500, "bound": 0.2}]
@@ -113,6 +179,7 @@ def release(root, version, source=None):
             images("ocean-currents-" + name, "ocean-currents/" + name,
                    "iapCurrents", info["first"], info["last"], (361, 181))
     else:
+        provider = "earth"
         for series, (credit, first, size) in SERIES.items():
             header = (source / series / "index.json" if build else folder / f"{series}.json").read_bytes()
             info = json.loads(header)
@@ -124,14 +191,13 @@ def release(root, version, source=None):
             dataset(series, header)
             images(series, series, credit, first, info["last"], size)
 
-    provider = "currents" if currents else "earth"
     manifest = encode(dict(schemaVersion=1, source=provider, release=version, datasets=entries))
     if len(manifest) > 65536 or any(e["bytes"] > 1048576 for e in entries):
         raise ValueError("Release exceeds reader limits")
     put(folder / "manifest.json", manifest, build)
     if {p.name for p in folder.iterdir()} != {"manifest.json", *(e["file"] for e in entries)}:
         raise ValueError("Unexpected release files")
-    print(version, digest(manifest), len(objects), "unique PNGs")
+    print(version, digest(manifest), len(objects), "unique images")
     return objects
 
 
