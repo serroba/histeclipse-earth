@@ -14,3 +14,7 @@ Keep common numbers, navigation, indexes and coarse maps in the Cloudflare-front
 - **Terrain** — Publish only the sparse level 4 using [the relief instructions](README.md#terrain). The viewer keeps its manifest and complete levels 2 and 3. Test a direct close-up with Earth offline before updating the viewer. Preserve missing coordinates, lossless WebP pixels, two-cell overlaps and the longitude wrap.
 - Run `python3 -B scripts/enso.py` and `python3 -B -m unittest discover -s tests -v`. Report site size including old releases. Earth warns at 550 MB and fails above 750 MB.
 - Merge the Earth PR after verification. Wait for Pages, check CORS and byte equality from the viewer origin, then open the viewer pin PR. Test failed requests, retry, mobile and rollback before removing bundled files. The existing Earth release path needs no Cloudflare change.
+
+## Storage checks for every PR
+
+Read [the PR storage report](README.md#pr-storage-report) in the **Verify and publish** run summary. Earth warns above 550,000,000 bytes and fails above 750,000,000. Count shared objects once. Publishing a correction should add only new objects and metadata. Check the change against the base, largest folders and remaining space. Review growth over 10 MB or growing collections with the maintainer. If the base cannot be measured, fix the comparison before merging. Never remove published releases or raise the budget to pass CI. Keep `scripts/pages_report.py` and its tests aligned with Earth, Universe and the viewer's `.github/scripts/`.
