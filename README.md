@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Monthly ocean maps](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain and monthly ocean maps](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Reproduce ENSO 1.0.0
 
@@ -43,3 +43,19 @@ diff -r docs/releases/currents-1.0.0 "$tmp/docs/releases/currents-1.0.0"
 ```
 
 Each index is named `ocean-currents-<depth>-<decade>.json` with depth `surface` or `1500m`. Use the same monthly rows and shared PNG paths as ENSO. Publish a correction as `currents-X.Y.Z` independently of the numeric NOAA pin. Read [AGENTS.md](AGENTS.md) before adding another product.
+
+## Terrain
+
+Use the independent `relief-X.Y.Z` pin. [NOAA's ETOPO 2022 metadata](https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc.mgg.dem%3Aetopo_2022) specifies CC0. [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) places its maps in the public domain. Preserve both credits and the checksums in the grid. The [pipeline](https://github.com/serroba/histeclipse/blob/29238f5eb96c7598486a5f274117ecb7def07108/data-pipeline/src/histeclipse_pipeline/relief_tiles.py) produces three levels. Keep the two coarse levels in the viewer.
+
+Reproduce the initial release offline from the original viewer checkout beside this repository.
+
+```sh
+root=$PWD
+tmp=$(mktemp -d)
+git -C ../histeclipse archive 29238f5eb96c7598486a5f274117ecb7def07108 public/textures/relief-tiles | tar -x -C "$tmp"
+(cd "$tmp" && python3 -B "$root/scripts/enso.py" --build relief-1.0.0 --from-data public/textures/relief-tiles)
+diff -r docs/releases/relief-1.0.0 "$tmp/docs/releases/relief-1.0.0"
+```
+
+For updates, pass the staged directory containing `manifest.json` and `4/` as `--from-data` with a new release name. Verify the manifest digest, then the named index. Each `relief-4.json` row gives `[x, y, bytes, sha256]`. Read `releases/objects/<sha256>.webp`. Coordinates start in the northwest. The 679 × 679 RGB image includes two neighbouring cells per edge. Height in metres is `256 * R + G - 11000`. Blue is 0 on land, 128 in lakes and 255 in ocean. Check adjacent borders including the longitude wrap, the sparse mask and the original pixels before publishing. Verify the live files and CORS before changing the viewer pin.
