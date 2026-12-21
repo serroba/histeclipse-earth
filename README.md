@@ -1,2 +1,30 @@
-# histeclipse-earth
-Versioned Earth and climate data for Histeclipse. Reproducible monthly ocean maps, provenance and release checks.
+# Histeclipse Earth
+
+[Monthly ocean maps](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+
+## Reproduce ENSO 1.0.0
+
+The source is the [pinned Histeclipse tree](https://github.com/serroba/histeclipse/tree/90b9f2d955224f7a545ef93b74c2c88e4cbbe7ef/public/data). The original processing steps are in its [pipeline](https://github.com/serroba/histeclipse/blob/90b9f2d955224f7a545ef93b74c2c88e4cbbe7ef/docs/rebuild.md). The publisher copies both NOAA headers and all 2,074 derived PNGs byte for byte. Keep raw downloads in the archive. Read [the credits](docs/index.html) and the series headers for units, changes and terms.
+
+Verify every published release offline with Python 3.10 or later.
+
+```sh
+python3 -B scripts/enso.py
+python3 -B -m unittest discover -s tests -v
+```
+
+To reproduce the first release in an empty directory with a sibling frontend checkout, run from this repository.
+
+```sh
+root=$PWD
+tmp=$(mktemp -d)
+git -C ../histeclipse archive 90b9f2d955224f7a545ef93b74c2c88e4cbbe7ef public/data/enso-ersst public/data/enso-sst | tar -x -C "$tmp"
+(cd "$tmp" && python3 -B "$root/scripts/enso.py" --build 1.0.0 --from-data public/data)
+diff -r docs/releases/1.0.0 "$tmp/docs/releases/1.0.0"
+```
+
+## Format and updates
+
+Pin the exact SHA-256 of `releases/1.0.0/manifest.json`. It lists the two series headers and one index per series and decade. Each index names the credit and contains rows of month (YYYY-MM), byte count and SHA-256. Resolve the digest under `releases/objects/<sha256>.png`. Check the index and image before decoding. Map dimensions and the 1981 transition are fixed by the series headers.
+
+For a correction use a new version with `--build VERSION --from-data PATH`, update the landing page and test the old pin. Never edit a published release. Identical PNGs reuse the same path. CI checks continuity, dimensions, integrity, old files and all published bytes. The site warns above 550 MB and fails above 750 MB. After Pages deploys, check the live manifest, files and CORS from the viewer origin. Update the frontend pin separately. Roll back by restoring the previous pin.
