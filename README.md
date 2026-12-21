@@ -28,3 +28,18 @@ diff -r docs/releases/1.0.0 "$tmp/docs/releases/1.0.0"
 Pin the exact SHA-256 of `releases/1.0.0/manifest.json`. It lists the two series headers and one index per series and decade. Each index names the credit and contains rows of month (YYYY-MM), byte count and SHA-256. Resolve the digest under `releases/objects/<sha256>.png`. Check the index and image before decoding. Map dimensions and the 1981 transition are fixed by the series headers.
 
 For a correction use a new version with `--build VERSION --from-data PATH`, update the landing page and test the old pin. Never edit a published release. Identical PNGs reuse the same path. CI checks continuity, dimensions, integrity, old files and all published bytes. The site warns above 550 MB and fails above 750 MB. After Pages deploys, check the live manifest, files and CORS from the viewer origin. Update the frontend pin separately. Roll back by restoring the previous pin.
+
+## Reproduce currents-1.0.0
+
+The [CAS record](https://msdc.qdio.ac.cn/data/metadata-special-detail?id=1530625175370862593) for [Cheng Lijing's monthly 1° currents](https://cstr.cn/33685.11.IOCAS.20220530.003) links its BY field to [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [the landing page](docs/index.html) for the attribution, CODC acknowledgement and changes. The [archived pipeline](https://github.com/serroba/histeclipse/blob/7da1ceed89ca94c33c6fd4704c8caebf01f4e7e9/data-pipeline/src/histeclipse_pipeline/ocean_currents.py) pins the monthly inputs. Use the original 1,968 PNGs and the corrected credit header. Run from this repository with the viewer alongside it.
+
+```sh
+root=$PWD
+tmp=$(mktemp -d)
+git -C ../histeclipse archive 7da1ceed89ca94c33c6fd4704c8caebf01f4e7e9 public/data/ocean-currents | tar -x -C "$tmp"
+cp docs/releases/currents-1.0.0/ocean-currents.json "$tmp/public/data/ocean-currents/index.json"
+(cd "$tmp" && python3 -B "$root/scripts/enso.py" --build currents-1.0.0 --from-data public/data)
+diff -r docs/releases/currents-1.0.0 "$tmp/docs/releases/currents-1.0.0"
+```
+
+Each index is named `ocean-currents-<depth>-<decade>.json` with depth `surface` or `1500m`. Use the same monthly rows and shared PNG paths as ENSO. Publish a correction as `currents-X.Y.Z` independently of the numeric NOAA pin. Read [AGENTS.md](AGENTS.md) before adding another product.

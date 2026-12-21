@@ -1,4 +1,4 @@
-"""Package Histeclipse's NOAA monthly anomalies or verify published releases offline."""
+"""Package Histeclipse's monthly ocean maps or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -50,8 +50,9 @@ def put(path, data, build):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric release")
+    if not re.fullmatch(r"(?:currents-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected an ENSO or currents release")
+    currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
     if build and folder.exists():
@@ -64,18 +65,10 @@ def release(root, version, source=None):
         put(folder / filename, data, build)
         entries.append(dict(id=name, file=filename, bytes=len(data), sha256=digest(data)))
 
-    for series, (credit, first, size) in SERIES.items():
-        header = (source / series / "index.json" if build else folder / f"{series}.json").read_bytes()
-        info = json.loads(header)
-        if (info["sources"] != [credit] or info["first"] != first or
-                (info["columns"], info["rows"]) != size or info["bound"] != 4 or
-                info["units"] != "°C" or info["files"] != "YYYY-MM.png" or
-                (series == "enso-ersst" and info["last"] != "1981-08")):
-            raise ValueError(f"Unexpected metadata in {series}")
-        dates = list(months(first, info["last"]))
-        if build and sorted(p.stem for p in (source / series).glob("*.png")) != dates:
+    def images(series, subdir, credit, first, last, size):
+        dates = list(months(first, last))
+        if build and sorted(p.stem for p in (source / subdir).glob("*.png")) != dates:
             raise ValueError(f"Missing or extra month in {series}")
-        dataset(series, header)
         groups = defaultdict(list)
         for date in dates:
             groups[date[:3] + "0"].append(date)
@@ -86,7 +79,7 @@ def release(root, version, source=None):
                 stored = json.loads((folder / f"{name}.json").read_bytes())["months"]
             for i, date in enumerate(group):
                 if build:
-                    raw = (source / series / f"{date}.png").read_bytes()
+                    raw = (source / subdir / f"{date}.png").read_bytes()
                     sha = digest(raw)
                 else:
                     sha = stored[i][2]
@@ -102,7 +95,37 @@ def release(root, version, source=None):
                 objects.add(path)
                 rows.append([date, len(raw), sha])
             dataset(name, encode(dict(schemaVersion=1, sources=[credit], months=rows)))
-    manifest = encode(dict(schemaVersion=1, source="earth", release=version, datasets=entries))
+
+    if currents:
+        header = (source / "ocean-currents/index.json" if build else folder / "ocean-currents.json").read_bytes()
+        info = json.loads(header)
+        depths = [{"id": "surface", "metres": 1, "bound": 1}, {"id": "1500m", "metres": 1500, "bound": 0.2}]
+        if (info["sources"] != ["iapCurrents"] or info["depths"] != depths or
+                info["first"] != "1940-01" or info["last"] != "2021-12" or
+                (info["columns"], info["rows"]) != (361, 181) or info["equator"] != 3 or
+                info["units"] != "m/s" or info["files"] != "<depth>/YYYY-MM.png" or
+                "33685.11.IOCAS.20220530.003" not in info["credit"] or
+                "https://creativecommons.org/licenses/by/4.0/" not in info["licence"]):
+            raise ValueError("Unexpected currents metadata")
+        dataset("ocean-currents", header)
+        for depth in depths:
+            name = depth["id"]
+            images("ocean-currents-" + name, "ocean-currents/" + name,
+                   "iapCurrents", info["first"], info["last"], (361, 181))
+    else:
+        for series, (credit, first, size) in SERIES.items():
+            header = (source / series / "index.json" if build else folder / f"{series}.json").read_bytes()
+            info = json.loads(header)
+            if (info["sources"] != [credit] or info["first"] != first or
+                    (info["columns"], info["rows"]) != size or info["bound"] != 4 or
+                    info["units"] != "°C" or info["files"] != "YYYY-MM.png" or
+                    (series == "enso-ersst" and info["last"] != "1981-08")):
+                raise ValueError(f"Unexpected metadata in {series}")
+            dataset(series, header)
+            images(series, series, credit, first, info["last"], size)
+
+    provider = "currents" if currents else "earth"
+    manifest = encode(dict(schemaVersion=1, source=provider, release=version, datasets=entries))
     if len(manifest) > 65536 or any(e["bytes"] > 1048576 for e in entries):
         raise ValueError("Release exceeds reader limits")
     put(folder / "manifest.json", manifest, build)
