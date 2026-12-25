@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares and oil and gas wells](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells and mined land](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -105,3 +105,14 @@ python3 -B scripts/enso.py --build wells-1.0.0 --from-data "$stage"
 ```
 
 The release is one file, `wells.json`. Each row of `cells` holds latitude, longitude and the wells of no known date. Where some have one, the row goes on with the first one's place in `decades`, then the wells of that decade and each after it. `unlisted` names the countries that dig a hundredth or more of the world's oil and gas and have no well in the database. The viewer reads it only when a reader picks the wells.
+
+## Mined land
+
+Use the independent `mines-X.Y.Z` pin. [Xu et al.'s data set](https://doi.org/10.5281/zenodo.22922125) is marked CC BY 4.0, but its outlines were made in part from [Maus et al.'s](https://doi.org/10.1594/PANGAEA.942325), which are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). This release is therefore CC BY-SA 4.0: keep the credit, the licence and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/mined_land.py) pins the source, an archive of 89 MB, by digest. Keep that file in the archive. Run the pipeline from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline mined-land --out "$stage"
+python3 -B scripts/enso.py --build mines-1.0.0 --from-data "$stage"
+```
+
+The release is one file, `mined-land.json`, in hectares. Each row of `cells` holds latitude, longitude and the mines' land never seen to change. Where some was, the row goes on with the first step's place in `ends`, then the land cleared in that step and each after it. Each step ends in the year `ends` gives, and the first starts in `first`. `cleared` and `regrown` are the world's. The viewer reads it only when a reader picks the mined land.

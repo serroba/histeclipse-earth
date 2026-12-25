@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares and wells or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells and mined land or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -158,10 +158,39 @@ def wells(raw):
         raise ValueError("Countries and cells disagree")
 
 
+def mines(raw):
+    """Land cleared for mines by cell, every five years: one file, published byte for byte."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or
+            info["sources"] != ["xu2026MinedLand", "xu2026MinedLandPaper", "tangWerner2023",
+                                "maus2022Polygons", "naturalEarth"] or
+            info["licence"] != "CC BY-SA 4.0" or not info["changes"] or info["units"] != "hectares" or
+            any(doi not in info["credit"] for doi in
+                ("10.5281/zenodo.22922125", "10.5281/zenodo.6806817", "10.1594/PANGAEA.942325"))):
+        raise ValueError("Unexpected mine metadata")
+    steps = len(info["ends"])
+    if info["first"] != 1985 or info["ends"] != [1990, 1995, 2000, 2005, 2010, 2015, 2020, 2022]:
+        raise ValueError("Unexpected steps")
+    rows = info["cells"]
+    if not rows or any(len(row) < 3 or len(row) == 4 or abs(row[0]) > 90 or abs(row[1]) > 180 or
+                       not all(map(count, row[2:])) or sum(row[2:3] + row[4:]) == 0 or
+                       (len(row) > 4 and row[3] + len(row) - 4 > steps) for row in rows):
+        raise ValueError("Unexpected cell")
+    totals = info["cleared"], info["regrown"], *(each["cleared"] for each in info["countries"])
+    if any(len(total) != steps or not all(map(count, total)) for total in totals):
+        raise ValueError("Unexpected totals")
+    # Every cell is rounded to a hectare on its own: up to half of one apart in each figure.
+    figures = sum(len(row[2:3] + row[4:]) for row in rows)
+    if (abs(sum(sum(row[2:3] + row[4:]) for row in rows) - info["undated"] - sum(info["cleared"])) >
+            figures / 2 or any(sum(each["cleared"][i] for each in info["countries"]) > info["cleared"][i]
+                               for i in range(steps))):
+        raise ValueError("Totals and cells disagree")
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares or wells release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells or mines release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -216,6 +245,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "wells.json").read_bytes()
         wells(raw)
         dataset("wells", raw)
+    elif version.startswith("mines-"):
+        provider = "mines"
+        raw = ((source or folder) / "mined-land.json").read_bytes()
+        mines(raw)
+        dataset("mined-land", raw)
     elif version.startswith("relief-"):
         provider = "relief"
         objects = relief(root, folder, source, dataset)
