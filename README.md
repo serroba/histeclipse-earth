@@ -112,10 +112,10 @@ Use the independent `mines-X.Y.Z` pin. [Xu et al.'s data set](https://doi.org/10
 
 ```sh
 uv run --locked histeclipse-pipeline mined-land --out "$stage"
-python3 -B scripts/enso.py --build mines-1.0.0 --from-data "$stage"
+python3 -B scripts/enso.py --build mines-1.1.0 --from-data "$stage"
 ```
 
-The release is one file, `mined-land.json`, in hectares. Each row of `cells` holds latitude, longitude and the mines' land never seen to change. Where some was, the row goes on with the first step's place in `ends`, then the land cleared in that step and each after it. Each step ends in the year `ends` gives, and the first starts in `first`. `cleared` and `regrown` are the world's. The viewer reads it only when a reader picks the mined land.
+The release is one file, `mined-land.json`, in hectares. Each row of `cells` holds latitude, longitude and the mines' land never seen to change. Where some was, the row goes on with the first step's place in `ends`, then the land cleared in that step and each after it. Each step ends in the year `ends` gives, and the first starts in `first`. `cleared` and `regrown` are the world's. Since 1.1.0, `cellsRegrown` has a row for each cell, in the same order: the first step's place in `ends`, then the land seen to turn back to plants or crops in that step and each after it. A row is empty where none was. This is what covers the ground, not a mine put right, and it is far less sure than the clearing. Land can turn green more than once, so never take it from the land cleared. The viewer reads it only when a reader picks the mined land.
 
 ## Mines' outlines
 
@@ -123,7 +123,7 @@ Use the independent `mine-outlines-X.Y.Z` pin. They come from the same archive a
 
 ```sh
 uv run --locked histeclipse-pipeline mine-outlines --out "$stage"
-python3 -B scripts/enso.py --build mine-outlines-1.0.0 --from-data "$stage"
+python3 -B scripts/enso.py --build mine-outlines-1.1.0 --from-data "$stage"
 ```
 
-The release has a file for each square of 20° that holds the middle of a mine of 5 km² or more, named by its south-west corner: `s40w080.json`. Each row of `mines` holds the mine's number in the source, its land never seen to change and its land cleared in each step, both in hectares, and its rings. The first ring is its edge and the rest are holes. A ring starts with a latitude and a longitude, then has the steps to each next corner, in 1/2000 of a degree. Its last corner joins the first. Corners within 60 m of the line and holes under 5 ha are left out. The viewer reads only the squares in view, close up.
+The release has a file for each square of 20° that holds the middle of a mine of 5 km² or more, named by its south-west corner: `s40w080.json`. Each row of `mines` holds the mine's number in the source, its land never seen to change, its land cleared in each step, its land seen green again in each step (since 1.1.0), all in hectares, and its rings. The first ring is its edge and the rest are holes. A ring starts with a latitude and a longitude, then has the steps to each next corner, in 1/2000 of a degree. Its last corner joins the first. Corners within 60 m of the line and holes under 5 ha are left out. The viewer reads only the squares in view, close up.

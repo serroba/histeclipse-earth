@@ -160,9 +160,11 @@ def wells(raw):
 
 
 def mines(raw):
-    """Land cleared for mines by cell, every five years: one file, published byte for byte."""
+    """Land cleared for mines by cell, every five years: one file, published byte for byte.
+
+    Version 2 adds the land seen green again, a row for each cell in the same order."""
     info = json.loads(raw)
-    if (info["schemaVersion"] != 1 or
+    if (info["schemaVersion"] not in (1, 2) or
             info["sources"] != ["xu2026MinedLand", "xu2026MinedLandPaper", "tangWerner2023",
                                 "maus2022Polygons", "naturalEarth"] or
             info["licence"] != "CC BY-SA 4.0" or not info["changes"] or info["units"] != "hectares" or
@@ -186,16 +188,30 @@ def mines(raw):
             figures / 2 or any(sum(each["cleared"][i] for each in info["countries"]) > info["cleared"][i]
                                for i in range(steps))):
         raise ValueError("Totals and cells disagree")
+    if info["schemaVersion"] == 1:
+        return
+    green = info["cellsRegrown"]
+    if len(green) != len(rows) or any(
+            row and (len(row) < 2 or not all(map(count, row)) or sum(row[1:]) == 0 or
+                     row[0] + len(row) - 1 > steps) for row in green):
+        raise ValueError("Unexpected regrown cell")
+    figures = sum(len(row[1:]) for row in green)
+    if abs(sum(sum(row[1:]) for row in green) - sum(info["regrown"])) > figures / 2 + steps:
+        raise ValueError("Regrown totals and cells disagree")
 
 
 def outline(square, raw):
-    """The outlines of the large mines whose middles are in one square of 20 degrees."""
+    """The outlines of the large mines whose middles are in one square of 20 degrees.
+
+    Version 2 adds the land seen green again in each, after the land cleared."""
     info = json.loads(raw)
-    if (info["schemaVersion"] != 1 or
+    areas = {1: ("cleared",), 2: ("cleared", "regrown")}.get(info["schemaVersion"], ())
+    if (not areas or
             info["sources"] != ["xu2026MinedLand", "xu2026MinedLandPaper", "tangWerner2023",
                                 "maus2022Polygons"] or
             info["licence"] != "CC BY-SA 4.0" or not info["changes"] or
-            info["units"] != {"undated": "hectares", "cleared": "hectares", "rings": "1/2000 degree"} or
+            info["units"] != {"undated": "hectares", **dict.fromkeys(areas, "hectares"),
+                              "rings": "1/2000 degree"} or
             any(doi not in info["credit"] for doi in
                 ("10.5281/zenodo.22922125", "10.5281/zenodo.6806817", "10.1594/PANGAEA.942325"))):
         raise ValueError("Unexpected outline metadata")
@@ -205,9 +221,10 @@ def outline(square, raw):
     south = int(square[1:3]) * (-1 if square[0] == "s" else 1)
     west = int(square[4:]) * (-1 if square[3] == "w" else 1)
     numbers = set()
-    for number, undated, cleared, rings in info["mines"]:
-        if (not count(number) or not count(undated) or len(cleared) != len(info["ends"]) or
-                not all(map(count, cleared)) or not rings):
+    for number, undated, *by_step, rings in info["mines"]:
+        if (not count(number) or not count(undated) or len(by_step) != len(areas) or
+                any(len(area) != len(info["ends"]) or not all(map(count, area)) for area in by_step) or
+                not rings):
             raise ValueError("Unexpected mine")
         numbers.add(number)
         for ring in rings:
