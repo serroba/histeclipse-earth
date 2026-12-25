@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain and monthly ocean maps](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps and gas flares](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -83,3 +83,14 @@ diff -r docs/releases/relief-1.0.0 "$tmp/docs/releases/relief-1.0.0"
 ```
 
 For updates, pass the staged directory containing `manifest.json` and `4/` as `--from-data` with a new release name. Verify the manifest digest, then the named index. Each `relief-4.json` row gives `[x, y, bytes, sha256]`. Read `releases/objects/<sha256>.webp`. Coordinates start in the northwest. The 679 × 679 RGB image includes two neighbouring cells per edge. Height in metres is `256 * R + G - 11000`. Blue is 0 on land, 128 in lakes and 255 in ocean. Check adjacent borders including the longitude wrap, the sparse mask and the original pixels before publishing. Verify the live files and CORS before changing the viewer pin.
+
+## Gas flares
+
+Use the independent `flares-X.Y.Z` pin. [Zhizhin et al. (2026)](https://doi.org/10.5281/zenodo.23091822) is [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): keep the credit and the changes in the file, and keep it out of commercial use. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/gas_flares.py) pins the source files by digest. Run it from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline gas-flares --out "$stage"
+python3 -B scripts/enso.py --build flares-1.0.0 --from-data "$stage"
+```
+
+The release is one file, `flares.json`. Each row of `flares` holds latitude, longitude, the kind's place in `kinds`, then millions of cubic metres of gas a year from `first` to `last`, null where there were too few clear nights to tell. `share` gives the part of each year's gas in the rows. The viewer reads it only when a reader picks the gas fires.

@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps and relief or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief and gas flares or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -15,6 +15,9 @@ SERIES = {
     "enso-ersst": ("huang2025ersst6", "1854-01", (181, 91)),
     "enso-sst": ("huang2021oisst", "1981-09", (361, 181)),
 }
+
+
+FLARE_YEARS = 14
 
 
 def digest(data):
@@ -112,10 +115,27 @@ def relief(root, folder, source, dataset):
     return objects
 
 
+def flares(raw):
+    """Gas flares at oil and gas fields: one file, published byte for byte."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["zhizhin2026Flares"] or
+            info["licence"] != "CC BY-NC 4.0" or "10.5281/zenodo.23091822" not in info["credit"] or
+            not info["changes"] or info["units"] != "million cubic metres of gas a year" or
+            info["last"] - info["first"] + 1 != FLARE_YEARS):
+        raise ValueError("Unexpected flare metadata")
+    if any(len(info[key]) != FLARE_YEARS for key in ("world", "share")) or not info["countries"]:
+        raise ValueError("Unexpected flare totals")
+    rows = info["flares"]
+    if not rows or any(len(row) != 3 + FLARE_YEARS or abs(row[0]) > 90 or abs(row[1]) > 180 or
+                       row[2] not in range(len(info["kinds"])) or
+                       any(gas is not None and gas < 0 for gas in row[3:]) for row in rows):
+        raise ValueError("Unexpected flare")
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents or relief release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief or flares release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -160,7 +180,12 @@ def release(root, version, source=None):
                 rows.append([date, len(raw), sha])
             dataset(name, encode(dict(schemaVersion=1, sources=[credit], months=rows)))
 
-    if version.startswith("relief-"):
+    if version.startswith("flares-"):
+        provider = "flares"
+        raw = ((source or folder) / "flares.json").read_bytes()
+        flares(raw)
+        dataset("flares", raw)
+    elif version.startswith("relief-"):
         provider = "relief"
         objects = relief(root, folder, source, dataset)
     elif currents:
