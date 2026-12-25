@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief and gas flares or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares and wells or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -132,10 +132,36 @@ def flares(raw):
         raise ValueError("Unexpected flare")
 
 
+def count(value):
+    return type(value) is int and value >= 0
+
+
+def wells(raw):
+    """Oil and gas wells by cell and decade: one file, published byte for byte."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or
+            info["sources"] != ["obrien2026Ogim", "omara2023Ogim", "eiaInternational", "naturalEarth"] or
+            info["licence"] != "CC BY 4.0" or "10.5281/zenodo.24505991" not in info["credit"] or
+            not info["changes"] or info["units"] != "wells"):
+        raise ValueError("Unexpected well metadata")
+    decades = info["decades"]
+    if decades != list(range(1850, 2030, 10)) or info["last"] // 10 * 10 != decades[-1]:
+        raise ValueError("Unexpected decades")
+    rows = info["cells"]
+    if not rows or any(len(row) < 3 or len(row) == 4 or abs(row[0]) > 90 or abs(row[1]) > 180 or
+                       not all(map(count, row[2:])) or sum(row[2:3] + row[4:]) == 0 or
+                       (len(row) > 4 and row[3] + len(row) - 4 > len(decades)) for row in rows):
+        raise ValueError("Unexpected cell")
+    listed = info["countries"]
+    if (sum(each["wells"] for each in listed) != sum(sum(row[2:3] + row[4:]) for row in rows) or
+            sum(each["undated"] for each in listed) != sum(row[2] for row in rows)):
+        raise ValueError("Countries and cells disagree")
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief or flares release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares or wells release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -185,6 +211,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "flares.json").read_bytes()
         flares(raw)
         dataset("flares", raw)
+    elif version.startswith("wells-"):
+        provider = "wells"
+        raw = ((source or folder) / "wells.json").read_bytes()
+        wells(raw)
+        dataset("wells", raw)
     elif version.startswith("relief-"):
         provider = "relief"
         objects = relief(root, folder, source, dataset)
