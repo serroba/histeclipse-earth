@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells and mined land or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land and mines' outlines or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -6,6 +6,7 @@ import json
 import re
 import struct
 from collections import defaultdict
+from itertools import accumulate
 from pathlib import Path
 
 SITE = Path("docs")
@@ -187,10 +188,43 @@ def mines(raw):
         raise ValueError("Totals and cells disagree")
 
 
+def outline(square, raw):
+    """The outlines of the large mines whose middles are in one square of 20 degrees."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or
+            info["sources"] != ["xu2026MinedLand", "xu2026MinedLandPaper", "tangWerner2023",
+                                "maus2022Polygons"] or
+            info["licence"] != "CC BY-SA 4.0" or not info["changes"] or
+            info["units"] != {"undated": "hectares", "cleared": "hectares", "rings": "1/2000 degree"} or
+            any(doi not in info["credit"] for doi in
+                ("10.5281/zenodo.22922125", "10.5281/zenodo.6806817", "10.1594/PANGAEA.942325"))):
+        raise ValueError("Unexpected outline metadata")
+    if (info["square"] != square or info["perDegree"] != 2000 or info["first"] != 1985 or
+            info["ends"] != [1990, 1995, 2000, 2005, 2010, 2015, 2020, 2022]):
+        raise ValueError("Unexpected square or steps")
+    south = int(square[1:3]) * (-1 if square[0] == "s" else 1)
+    west = int(square[4:]) * (-1 if square[3] == "w" else 1)
+    numbers = set()
+    for number, undated, cleared, rings in info["mines"]:
+        if (not count(number) or not count(undated) or len(cleared) != len(info["ends"]) or
+                not all(map(count, cleared)) or not rings):
+            raise ValueError("Unexpected mine")
+        numbers.add(number)
+        for ring in rings:
+            if len(ring) < 6 or len(ring) % 2 or any(type(step) is not int for step in ring):
+                raise ValueError("Unexpected ring")
+            # A mine is in the square its middle is in, and may reach over the edge.
+            for steps, corner in ((ring[::2], south), (ring[1::2], west)):
+                if any(not corner - 2 <= at / 2000 <= corner + 22 for at in accumulate(steps)):
+                    raise ValueError("Ring outside its square")
+    if not numbers or len(numbers) != len(info["mines"]):
+        raise ValueError("Missing or repeated mine")
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells or mines release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines or mine-outlines release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -250,6 +284,16 @@ def release(root, version, source=None):
         raw = ((source or folder) / "mined-land.json").read_bytes()
         mines(raw)
         dataset("mined-land", raw)
+    elif version.startswith("mine-outlines-"):
+        provider = "mine-outlines"
+        for path in sorted((source or folder).glob("*.json")):
+            if path.name == "manifest.json":
+                continue
+            if not re.fullmatch(r"[ns]\d\d[ew]\d{3}", path.stem):
+                raise ValueError("Unexpected square name")
+            raw = path.read_bytes()
+            outline(path.stem, raw)
+            dataset(path.stem, raw)
     elif version.startswith("relief-"):
         provider = "relief"
         objects = relief(root, folder, source, dataset)
