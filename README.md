@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps and gas flares](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares and oil and gas wells](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -94,3 +94,14 @@ python3 -B scripts/enso.py --build flares-1.0.0 --from-data "$stage"
 ```
 
 The release is one file, `flares.json`. Each row of `flares` holds latitude, longitude, the kind's place in `kinds`, then millions of cubic metres of gas a year from `first` to `last`, null where there were too few clear nights to tell. `share` gives the part of each year's gas in the rows. The viewer reads it only when a reader picks the gas fires.
+
+## Oil and gas wells
+
+Use the independent `wells-X.Y.Z` pin. [OGIM v3.1](https://doi.org/10.5281/zenodo.24505991) is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep the credit and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/oil_gas_wells.py) pins the source, a GeoPackage of 3.8 GB, by digest. Keep that file in the archive. Run the pipeline from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline oil-gas-wells --out "$stage"
+python3 -B scripts/enso.py --build wells-1.0.0 --from-data "$stage"
+```
+
+The release is one file, `wells.json`. Each row of `cells` holds latitude, longitude and the wells of no known date. Where some have one, the row goes on with the first one's place in `decades`, then the wells of that decade and each after it. `unlisted` names the countries that dig a hundredth or more of the world's oil and gas and have no well in the database. The viewer reads it only when a reader picks the wells.
