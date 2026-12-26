@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -149,6 +149,19 @@ python3 -B scripts/enso.py --build night-lights-1.0.0 --from-data "$stage"
 ```
 
 The release is one list, `night-lights.json`, and a picture for each year from 1992 to 2024 among the shared `objects/`. Each row of `years` holds the year, its picture's bytes and SHA-256, and the latitude of its northernmost light: the source's maps for 1997 to 2002 stop short of cities, at 58.8° in 2002. `olderTo` is the last year of the older satellites. A picture is a lossless WebP of 3600 × 1400 points, a tenth of a degree each, from 75°N to 65°S and 180°W to 180°E. Its red channel gives the brightness above 10 of 63, the mean over the point: `(byte / 252)² × 53`. Zero is dark, or too faint to tell. The viewer reads the list and the year shown, with the next three, only when a reader turns the lights on.
+
+## Fertiliser
+
+Use the independent `fertiliser-X.Y.Z` pin. [Lu and Tian's fertiliser maps](https://doi.org/10.1594/PANGAEA.863323) are [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/): keep the credit and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/fertiliser.py) pins the source archive, 8.7 MB, by digest. Keep it in the archive. Run the pipeline from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline fertiliser --out "$stage"
+python3 -B scripts/enso.py --build fertiliser-1.0.0 --from-data "$stage"
+```
+
+The release is one list, `fertiliser.json`, and two pictures for each year from 1961 to 2013 among the shared `objects/`. `nutrients` holds `nitrogen` and `phosphorus`. Each has `most`, the largest amount a picture can say, and a row for each year: the year, its picture's bytes and SHA-256. A picture is a lossless WebP of 720 × 280 points, half a degree each, from 84°N to 56°S and 180°W to 180°E. Its red channel gives kilograms a year for each hectare of cropland: `((byte − 1) / 254)² × most`. Zero is the sea or unknown.
+
+The source also has a file for each year from 1900 to 1960. Each is the 1961 map made smaller by a straight line, so they are left out: do not add them as a record. Ten cells round Mexico and Belize that jump to 445 grams of nitrogen a square metre in 2013, from 5 the year before, are left out as well.
 
 ## The Moon-forming impact
 
