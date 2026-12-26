@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -211,16 +211,44 @@ def night_lights(root, raw, source):
         raise ValueError("Unexpected year of night lights")
     if source and {p.name for p in source.glob("*.webp")} != {f"{row[0]}.webp" for row in rows}:
         raise ValueError("Missing or extra year of night lights")
+    return yearly(root, source, rows, (info["columns"], info["rows"]), "night lights")
+
+
+def yearly(root, source, rows, size, what):
+    """A lossless WebP for each row of year, bytes and SHA-256, stored once in the shared objects."""
     objects = set()
-    for year, size, sha, _ in rows:
+    for year, length, sha, *_ in rows:
         path = root / "objects" / f"{sha}.webp"
         image = (source / f"{year}.webp" if source else path).read_bytes()
-        if len(image) != size or digest(image) != sha:
-            raise ValueError(f"Corrupt night lights for {year}")
-        validate_webp(image, (info["columns"], info["rows"]), "night light")
+        if len(image) != length or digest(image) != sha:
+            raise ValueError(f"Corrupt {what} for {year}")
+        validate_webp(image, size, what)
         if source:
             put(path, image, True)
         objects.add(path)
+    return objects
+
+
+def fertiliser(root, raw, source):
+    """Nitrogen and phosphorus on cropland: a list, and a lossless WebP for each and each year."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["luTianFertiliser"] or
+            info["licence"] != "CC BY 3.0" or "10.1594/PANGAEA.863323" not in info["credit"] or
+            not info["changes"] or not info["units"] or
+            (info["north"], info["south"], info["columns"], info["rows"]) != (84, -56, 720, 280) or
+            list(info["nutrients"]) != ["nitrogen", "phosphorus"]):
+        raise ValueError("Unexpected fertiliser metadata")
+    objects = set()
+    for name, nutrient in info["nutrients"].items():
+        rows = nutrient["years"]
+        # The source's years before 1961 repeat that year's map made smaller: they are no record.
+        if ([row[0] for row in rows] != list(range(1961, 2014)) or not count(nutrient["most"]) or
+                any(len(row) != 3 or not count(row[1]) or not re.fullmatch("[0-9a-f]{64}", row[2])
+                    for row in rows)):
+            raise ValueError(f"Unexpected year of {name}")
+        if source and {p.name for p in (source / name).glob("*.webp")} != {f"{row[0]}.webp" for row in rows}:
+            raise ValueError(f"Missing or extra year of {name}")
+        objects |= yearly(root, source and source / name, rows, (info["columns"], info["rows"]), name)
     return objects
 
 
@@ -335,8 +363,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -402,6 +430,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "night-lights.json").read_bytes()
         objects = night_lights(root, raw, source)
         dataset("night-lights", raw)
+    elif version.startswith("fertiliser-"):
+        provider = "fertiliser"
+        raw = ((source or folder) / "fertiliser.json").read_bytes()
+        objects = fertiliser(root, raw, source)
+        dataset("fertiliser", raw)
     elif version.startswith("mines-"):
         provider = "mines"
         raw = ((source or folder) / "mined-land.json").read_bytes()
