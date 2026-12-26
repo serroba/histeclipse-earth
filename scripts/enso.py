@@ -166,7 +166,7 @@ def dams(raw):
 
     Those with a building year, those known to stand by one, and those with neither stay apart."""
     info = json.loads(raw)
-    if (info["schemaVersion"] != 1 or info["sources"] != ["globalDamWatch", "vyshnevskyi2023Kakhovka"] or
+    if (info["schemaVersion"] != 1 or info["sources"] != ["globalDamWatch", "gan2024Kakhovka"] or
             info["licence"] != "CC BY 4.0" or "10.6084/m9.figshare.25988293" not in info["credit"] or
             not info["changes"] or not info["note"] or
             info["units"] != {"water": "million cubic metres of room, at most, behind the dam"}):
