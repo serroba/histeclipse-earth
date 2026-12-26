@@ -1,10 +1,11 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land and mines' outlines or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
 import json
 import re
 import struct
+import zlib
 from collections import defaultdict
 from itertools import accumulate
 from pathlib import Path
@@ -19,6 +20,7 @@ SERIES = {
 
 
 FLARE_YEARS = 14
+IMPACT_BYTES = 8_000_000
 
 
 def digest(data):
@@ -238,10 +240,40 @@ def outline(square, raw):
         raise ValueError("Missing or repeated mine")
 
 
+def impact(raw, folder):
+    """The Moon-forming impact, simulated: its credit, and one packed run beside it."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or
+            info["sources"] != ["moonImpactRun", "kegerreis2022", "reinhardt2017"] or
+            info["licence"] != "Non-commercial use with credit" or
+            "10.3847/2041-8213/ac8d96" not in info["credit"] or
+            "10.1093/mnras/stx322" not in info["credit"] or
+            not info["changes"] or not info["note"]):
+        raise ValueError("Unexpected impact metadata")
+    run = info["run"]
+    if run["path"] != "canonical.bin" or not count(run["bytes"]) or run["bytes"] > IMPACT_BYTES:
+        raise ValueError("Unexpected impact run")
+    packed = (folder / run["path"]).read_bytes()
+    if len(packed) != run["bytes"] or digest(packed) != run["sha256"]:
+        raise ValueError("Content mismatch in the impact run")
+    body = zlib.decompress(packed)
+    size = struct.unpack("<I", body[:4])[0]
+    head = json.loads(body[4:4 + size])
+    drawn, times = head["count"], head["times"]
+    # A kind for each particle, seven bytes for each at each moment, then where each orbit settles.
+    settles = -(-(4 + size + drawn * (1 + 7 * len(times))) // 4) * 4
+    if (len(body) != settles + 4 * drawn or drawn != info["drawn"] or drawn > info["particles"] or
+            [times[0], times[-1]] != [info["first"], info["last"]] or
+            any(a >= b for a, b in zip(times, times[1:])) or
+            any(kind > 7 for kind in body[4 + size:4 + size + drawn])):
+        raise ValueError("Unexpected impact run")
+    return {run["path"]: packed}
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines or mine-outlines release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -249,6 +281,7 @@ def release(root, version, source=None):
         raise FileExistsError(folder)
     entries = []
     objects = set()
+    binaries = {}
 
     def dataset(name, data):
         filename = name + ".json"
@@ -311,6 +344,13 @@ def release(root, version, source=None):
             raw = path.read_bytes()
             outline(path.stem, raw)
             dataset(path.stem, raw)
+    elif version.startswith("moon-impact-"):
+        provider = "moon-impact"
+        raw = ((source or folder) / "moon-impact.json").read_bytes()
+        binaries = impact(raw, source or folder)
+        for name, data in binaries.items():
+            put(folder / name, data, build)
+        dataset("moon-impact", raw)
     elif version.startswith("relief-"):
         provider = "relief"
         objects = relief(root, folder, source, dataset)
@@ -348,7 +388,7 @@ def release(root, version, source=None):
     if len(manifest) > 65536 or any(e["bytes"] > 1048576 for e in entries):
         raise ValueError("Release exceeds reader limits")
     put(folder / "manifest.json", manifest, build)
-    if {p.name for p in folder.iterdir()} != {"manifest.json", *(e["file"] for e in entries)}:
+    if {p.name for p in folder.iterdir()} != {"manifest.json", *(e["file"] for e in entries), *binaries}:
         raise ValueError("Unexpected release files")
     print(version, digest(manifest), len(objects), "unique images")
     return objects

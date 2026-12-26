@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land and mines' outlines](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -127,3 +127,22 @@ python3 -B scripts/enso.py --build mine-outlines-1.1.0 --from-data "$stage"
 ```
 
 The release has a file for each square of 20° that holds the middle of a mine of 5 km² or more, named by its south-west corner: `s40w080.json`. Each row of `mines` holds the mine's number in the source, its land never seen to change, its land cleared in each step, its land seen green again in each step (since 1.1.0), all in hectares, and its rings. The first ring is its edge and the rest are holes. A ring starts with a latitude and a longitude, then has the steps to each next corner, in 1/2000 of a degree. Its last corner joins the first. Corners within 60 m of the line and holes under 5 ha are left out. The viewer reads only the squares in view, close up.
+
+## The Moon-forming impact
+
+Use the independent `moon-impact-X.Y.Z` pin. Histeclipse ran the simulation itself, so there is no source to download. Its setup follows [Kegerreis et al. (2022)](https://doi.org/10.3847/2041-8213/ac8d96) and its materials [Reinhardt and Stadel (2017)](https://doi.org/10.1093/mnras/stx322): keep both in the credit, and the limits in `note`. The [simulator and exporter](https://github.com/serroba/histeclipse/tree/main/research/moon-impact) are in the viewer, with how to run them. Keep the snapshots, 666 MB, in the archive. Export into a fresh staging folder, then publish from this repository.
+
+```sh
+python3 -I research/moon-impact/export.py "$run" "$stage/canonical.bin" 17000
+python3 -B scripts/enso.py --build moon-impact-1.0.0 --from-data "$stage"
+```
+
+`moon-impact.json` holds the credit, the limits and the size and SHA-256 of `canonical.bin`, 4,788,468 bytes. That file is zlib data. Unpacked, it holds the length of a JSON head as a little-endian 32-bit number, then:
+
+1. The head: `count` particles, `times` in seconds from first contact, `reach`, `ball` and `drop` in Earth radii. `ball` is how big to draw a particle of the surface, and `drop` one thrown out.
+2. A byte for each particle: 1 for iron, plus 2 if it came from the body that struck, plus 4 if it is one of the surface.
+3. Places, x, y and z of each particle at each moment, y along the spin axis. The low bytes of every number come first, then the high bytes. Each number is a second difference from one moment to the next. Undo it, take the sign of `n / 4095` times its square, and multiply by `reach`.
+4. A byte of heat for each particle at each moment, as a difference from the moment before. Undone, `n` stands for about 1000 + 9000 (`n` / 255)² kelvin, and is a rough guide only.
+5. From the next multiple of four bytes, a 32-bit float for each particle: how far out its orbit settles, or 0 if it has none.
+
+The viewer reads the release only when a reader opens the Moon's formation clock. Without it, the clock plays a simpler drawing.
