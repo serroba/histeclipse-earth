@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -56,15 +56,20 @@ def put(path, data, build):
         raise ValueError(f"Content mismatch at {path}")
 
 
-def validate_relief(raw):
-    """Lossless WebP with a 675-cell core and two neighbours on each side."""
+def validate_webp(raw, size, what):
+    """A lossless WebP of the size given, small enough for the viewer to read."""
     if (not 25 <= len(raw) <= 1048576 or raw[:4] != b"RIFF" or
             int.from_bytes(raw[4:8], "little") != len(raw) - 8 or
             raw[8:16] != b"WEBPVP8L" or raw[20] != 47):
         raise ValueError("Expected lossless WebP")
-    size = int.from_bytes(raw[21:25], "little")
-    if (size & 16383, (size >> 14) & 16383) != (678, 678):
-        raise ValueError("Unexpected relief dimensions")
+    held = int.from_bytes(raw[21:25], "little")
+    if ((held & 16383) + 1, ((held >> 14) & 16383) + 1) != size:
+        raise ValueError(f"Unexpected {what} dimensions")
+
+
+def validate_relief(raw):
+    """A 675-cell core and two neighbours on each side."""
+    validate_webp(raw, (679, 679), "relief")
 
 
 def relief(root, folder, source, dataset):
@@ -188,6 +193,37 @@ def dams(raw):
         raise ValueError("Unexpected name or end")
 
 
+def night_lights(root, raw, source):
+    """The lights at night: a list, published byte for byte, and a lossless WebP for each year.
+
+    Each year's row has its picture's size and SHA-256, and how far north its lights reach."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["harmonizedNightLights"] or
+            info["licence"] != "CC BY 4.0" or "10.6084/m9.figshare.9828827" not in info["credit"] or
+            not info["changes"] or not info["units"] or
+            (info["north"], info["south"], info["columns"], info["rows"]) != (75, -65, 3600, 1400)):
+        raise ValueError("Unexpected night light metadata")
+    rows = info["years"]
+    if (not rows or [row[0] for row in rows] != list(range(1992, 1992 + len(rows))) or
+            not 1992 <= info["olderTo"] < rows[-1][0] or
+            any(len(row) != 4 or not count(row[1]) or not re.fullmatch("[0-9a-f]{64}", row[2]) or
+                not 50 < row[3] <= info["north"] for row in rows)):
+        raise ValueError("Unexpected year of night lights")
+    if source and {p.name for p in source.glob("*.webp")} != {f"{row[0]}.webp" for row in rows}:
+        raise ValueError("Missing or extra year of night lights")
+    objects = set()
+    for year, size, sha, _ in rows:
+        path = root / "objects" / f"{sha}.webp"
+        image = (source / f"{year}.webp" if source else path).read_bytes()
+        if len(image) != size or digest(image) != sha:
+            raise ValueError(f"Corrupt night lights for {year}")
+        validate_webp(image, (info["columns"], info["rows"]), "night light")
+        if source:
+            put(path, image, True)
+        objects.add(path)
+    return objects
+
+
 def mines(raw):
     """Land cleared for mines by cell, every five years: one file, published byte for byte.
 
@@ -299,8 +335,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -361,6 +397,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "dams.json").read_bytes()
         dams(raw)
         dataset("dams", raw)
+    elif version.startswith("night-lights-"):
+        provider = "night-lights"
+        raw = ((source or folder) / "night-lights.json").read_bytes()
+        objects = night_lights(root, raw, source)
+        dataset("night-lights", raw)
     elif version.startswith("mines-"):
         provider = "mines"
         raw = ((source or folder) / "mined-land.json").read_bytes()

@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -138,6 +138,17 @@ python3 -B scripts/enso.py --build dams-1.0.0 --from-data "$stage"
 ```
 
 The release is one file, `dams.json`, with three lists, each with the most room for water first. Each row of `dated` holds latitude, longitude, the year the dam was built and the room behind it in millions of cubic metres, null where the source has none. `standingBy` gives in place of that year the first one the dam is known to stand by. `undated` has no year. `gone` holds a dam's place in `dated` and the year it was removed or destroyed. `named` gives the names of the largest dams and of the largest of any year, by their place in `dated`. The viewer reads it only when a reader turns the dams on.
+
+## Night lights
+
+Use the independent `night-lights-X.Y.Z` pin. [Li et al.'s harmonised night lights](https://doi.org/10.6084/m9.figshare.9828827.v10) are [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep the credit and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/night_lights.py) pins each of the 33 source files, 1.05 GB in all, by digest. Keep them in the archive. Run the pipeline from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline night-lights --out "$stage"
+python3 -B scripts/enso.py --build night-lights-1.0.0 --from-data "$stage"
+```
+
+The release is one list, `night-lights.json`, and a picture for each year from 1992 to 2024 among the shared `objects/`. Each row of `years` holds the year, its picture's bytes and SHA-256, and the latitude of its northernmost light: the source's maps for 1997 to 2002 stop short of cities, at 58.8° in 2002. `olderTo` is the last year of the older satellites. A picture is a lossless WebP of 3600 × 1400 points, a tenth of a degree each, from 75°N to 65°S and 180°W to 180°E. Its red channel gives the brightness above 10 of 63, the mean over the point: `(byte / 252)² × 53`. Zero is dark, or too faint to tell. The viewer reads the list and the year shown, with the next three, only when a reader turns the lights on.
 
 ## The Moon-forming impact
 
