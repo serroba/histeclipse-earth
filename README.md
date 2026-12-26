@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, ocean acidity, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -188,6 +188,19 @@ python3 -B scripts/enso.py --build groundwater-1.0.0 --from-data "$stage"
 The release is one file, `groundwater.json`, in two parts. Each row of `aquifers`, the largest first, holds a name, the middle trend of its wells from 2000 to 2022 in metres deeper a year (below zero is shallower), how many wells that is from, and its rings. A ring starts with a latitude and a longitude, then has the steps to each next corner, in 1/100 of a degree. Its last corner joins the first. A few aquifers have a trend from one or two wells: say how many.
 
 Each row of `squares` holds the south-west corner of a square of one degree, its wells, and a number for each year from 1950 to 2022: tenths of a metre deeper than in 2000, or null. Wells start and stop, so each square's years are lined up through the wells they share. The makers may not share every well, so four squares in five are in North America and most of the rest in Europe: a place without a square is not a place without a change. The viewer reads the file only when a reader turns the groundwater on.
+
+## Land water
+
+Use the independent `land-water-X.Y.Z` pin. [COST-G GravIS RL02](https://doi.org/10.5880/COST-G.GRAVIS_02_L3_TWS), by Boergens, Dobslaw and Dill, is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep the credit and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/land_water.py) pins the source file, 541 MB, by digest. Its makers add each month to the same file, so build from the archived copy. Run the pipeline from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline land-water --out "$stage"
+python3 -B scripts/enso.py --build land-water-1.0.0 --from-data "$stage"
+```
+
+The release is one list, `land-water.json`, and a picture for each year from 2003 to 2025 but 2017 and 2018 among the shared `objects/`. A row of `years` holds the year, its picture's bytes and SHA-256. A picture is a lossless WebP of 360 × 180 squares of one degree, from 90°N and 180°W. A byte is the water on and under the land, in centimetres spread over the ground, against the mean of April 2002 to March 2020. It runs from `scale`'s least at byte 1 to its most at byte 255. Zero is sea, Greenland or Antarctica.
+
+The satellites feel all the water at once: snow, ice, rivers, lakes, soil and groundwater. They blur it over some 300 km, so a square is not a measurement of its own. The seasons are taken out before a year is averaged, as the satellites missed months. The viewer keeps the trend and the land's total.
 
 ## Ocean acidity
 

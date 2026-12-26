@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, ocean acidity, heat and work and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, heat and work and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -269,6 +269,27 @@ def built_up(root, raw, source):
     return yearly(root, source, rows, (info["columns"], info["rows"]), "built-up land")
 
 
+def land_water(root, raw, source):
+    """The land's water: a list, and a lossless WebP for each year the satellites flew long enough."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["costgTws"] or
+            info["licence"] != "CC BY 4.0" or "10.5880/COST-G.GRAVIS_02_L3_TWS" not in info["credit"] or
+            not info["changes"] or not info["units"] or
+            (info["north"], info["south"], info["columns"], info["rows"]) != (90, -90, 360, 180) or
+            info["scale"] != [-200, 100]):
+        raise ValueError("Unexpected land water metadata")
+    rows = info["years"]
+    # No satellite flew from July 2017 to May 2018, so neither year has enough months.
+    held = [year for year in range(2003, rows[-1][0] + 1) if year not in (2017, 2018)] if rows else []
+    if (not rows or [row[0] for row in rows] != held or
+            any(len(row) != 3 or not count(row[1]) or not re.fullmatch("[0-9a-f]{64}", row[2])
+                for row in rows)):
+        raise ValueError("Unexpected year of land water")
+    if source and {p.name for p in source.glob("*.webp")} != {f"{row[0]}.webp" for row in rows}:
+        raise ValueError("Missing or extra year of land water")
+    return yearly(root, source, rows, (info["columns"], info["rows"]), "land water")
+
+
 def ocean_acidity(root, raw, source):
     """The sea's acidity: a list, published byte for byte, and a lossless WebP for each year."""
     info = json.loads(raw)
@@ -459,8 +480,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|ocean-acidity|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, ocean-acidity, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -536,6 +557,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "built-up.json").read_bytes()
         objects = built_up(root, raw, source)
         dataset("built-up", raw)
+    elif version.startswith("land-water-"):
+        provider = "land-water"
+        raw = ((source or folder) / "land-water.json").read_bytes()
+        objects = land_water(root, raw, source)
+        dataset("land-water", raw)
     elif version.startswith("ocean-acidity-"):
         provider = "ocean-acidity"
         raw = ((source or folder) / "ocean-acidity.json").read_bytes()
