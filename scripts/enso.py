@@ -255,7 +255,7 @@ def fertiliser(root, raw, source):
 def ocean_acidity(root, raw, source):
     """The sea's acidity: a list, published byte for byte, and a lossless WebP for each year."""
     info = json.loads(raw)
-    if (info["schemaVersion"] != 1 or info["sources"] != ["oceanSoda", "gregorGruber2021"] or
+    if (info["schemaVersion"] != 1 or info["sources"] != ["oceanSodaEthz"] or
             info["licence"] != "CC0 1.0" or "10.25921/m5wx-ja34" not in info["credit"] or
             not info["changes"] or not info["units"] or
             (info["north"], info["south"], info["columns"], info["rows"]) != (90, -90, 360, 180) or
