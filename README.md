@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, groundwater and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, groundwater, ocean acidity and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -175,6 +175,19 @@ python3 -B scripts/enso.py --build groundwater-1.0.0 --from-data "$stage"
 The release is one file, `groundwater.json`, in two parts. Each row of `aquifers`, the largest first, holds a name, the middle trend of its wells from 2000 to 2022 in metres deeper a year (below zero is shallower), how many wells that is from, and its rings. A ring starts with a latitude and a longitude, then has the steps to each next corner, in 1/100 of a degree. Its last corner joins the first. A few aquifers have a trend from one or two wells: say how many.
 
 Each row of `squares` holds the south-west corner of a square of one degree, its wells, and a number for each year from 1950 to 2022: tenths of a metre deeper than in 2000, or null. Wells start and stop, so each square's years are lined up through the wells they share. The makers may not share every well, so four squares in five are in North America and most of the rest in Europe: a place without a square is not a place without a change. The viewer reads the file only when a reader turns the groundwater on.
+
+## Ocean acidity
+
+Use the independent `ocean-acidity-X.Y.Z` pin. [OceanSODA-ETHZ v2025](https://doi.org/10.25921/m5wx-ja34), by Gregor and Gruber, is [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) in [its catalogue record](https://catalog.data.gov/dataset/oceansoda-ethz-a-global-gridded-dataset-of-the-surface-ocean-carbonate-system-for-seasonal). NOAA asks for the citation: keep the credit and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/ocean_acidity.py) pins the source file, 1.2 GB, by digest. Keep it in the archive. Run the pipeline from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline ocean-acidity --out "$stage"
+python3 -B scripts/enso.py --build ocean-acidity-1.0.0 --from-data "$stage"
+```
+
+The release is one list, `ocean-acidity.json`, and a picture for each year from 1983 to 2024 among the shared `objects/`. A row of `years` holds the year, its picture's bytes and SHA-256. A picture is a lossless WebP of 360 × 180 squares of one degree, from 90°N and 180°W. Red is aragonite saturation, green is pH on the total scale, and blue is the change in hydrogen ions in percent against the mean of 1983 to 1987. `scales` gives each one's least, at byte 1, and most, at byte 255. Zero is land or unknown.
+
+The maps are estimates. The makers filled the gaps between ships' measurements with machine learning. A square without all twelve months of a year has no value for that year, which leaves out seas under ice for part of it. The source gives values under much of the Arctic's ice for 1983 to 1992 and for 2024, and not for the years between. That is how the file was made, not a change in the ice: say so where the maps are shown.
 
 ## The Moon-forming impact
 
