@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, heat and work and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -310,6 +310,30 @@ def ocean_acidity(root, raw, source):
     return yearly(root, source, rows, (info["columns"], info["rows"]), "ocean acidity")
 
 
+def heat_work(root, raw, source):
+    """The working hours heat takes: a list with the world's totals, and a lossless WebP a level."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["parsons2021Data", "parsons2021", "naturalEarth"] or
+            info["licence"] != "CC BY 4.0" or "10.5281/zenodo.5594470" not in info["credit"] or
+            not info["changes"] or not info["units"] or
+            (info["north"], info["south"], info["columns"], info["rows"]) != (84, -56, 720, 280) or
+            (info["hours"], info["most"], info["mostWon"]) != (4380, 1500, 360)):
+        raise ValueError("Unexpected heat and work metadata")
+    levels = info["levels"]
+    rows = [level["picture"] for level in levels]
+    # A warmer world loses more hours and more money, and wins a smaller share of them back.
+    if ([level["warmer"] for level in levels] != [0, 1, 2, 3] or
+            any(len(row) != 3 or row[0] != level["warmer"] or not count(row[1]) or
+                not re.fullmatch("[0-9a-f]{64}", row[2]) for row, level in zip(rows, levels)) or
+            any(not count(level[name]) for level in levels for name in ("lost", "wonBack", "money")) or
+            any(a["lost"] >= b["lost"] or a["money"] >= b["money"] or a["wonBack"] <= b["wonBack"]
+                for a, b in zip(levels, levels[1:]))):
+        raise ValueError("Unexpected level of heat and work")
+    if source and {p.name for p in source.glob("*.webp")} != {f"{row[0]}.webp" for row in rows}:
+        raise ValueError("Missing or extra level of heat and work")
+    return yearly(root, source, rows, (info["columns"], info["rows"]), "heat and work")
+
+
 def groundwater(raw):
     """Aquifers and their trend, and the change by the square degree: one file, byte for byte."""
     info = json.loads(raw)
@@ -456,8 +480,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -543,6 +567,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "ocean-acidity.json").read_bytes()
         objects = ocean_acidity(root, raw, source)
         dataset("ocean-acidity", raw)
+    elif version.startswith("heat-work-"):
+        provider = "heat-work"
+        raw = ((source or folder) / "heat-work.json").read_bytes()
+        objects = heat_work(root, raw, source)
+        dataset("heat-work", raw)
     elif version.startswith("groundwater-"):
         provider = "groundwater"
         raw = ((source or folder) / "groundwater.json").read_bytes()

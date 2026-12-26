@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -214,6 +214,19 @@ python3 -B scripts/enso.py --build ocean-acidity-1.0.0 --from-data "$stage"
 The release is one list, `ocean-acidity.json`, and a picture for each year from 1983 to 2024 among the shared `objects/`. A row of `years` holds the year, its picture's bytes and SHA-256. A picture is a lossless WebP of 360 × 180 squares of one degree, from 90°N and 180°W. Red is aragonite saturation, green is pH on the total scale, and blue is the change in hydrogen ions in percent against the mean of 1983 to 1987. `scales` gives each one's least, at byte 1, and most, at byte 255. Zero is land or unknown.
 
 The maps are estimates. The makers filled the gaps between ships' measurements with machine learning. A square without all twelve months of a year has no value for that year, which leaves out seas under ice for part of it. The source gives values under much of the Arctic's ice for 1983 to 1992 and for 2024, and not for the years between. That is how the file was made, not a change in the ice: say so where the maps are shown.
+
+## Heat and work
+
+Use the independent `heat-work-X.Y.Z` pin. [Parsons et al.'s dataset](https://doi.org/10.5281/zenodo.5594470) is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and goes with [their paper of 2021](https://doi.org/10.1038/s41467-021-27328-y): keep the credit and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/heat_work.py) pins the six source files, 3.4 GB, by digest. Keep them in the archive. Run the pipeline from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline heat-work --out "$stage"
+python3 -B scripts/enso.py --build heat-work-1.0.0 --from-data "$stage"
+```
+
+The release is one list, `heat-work.json`, and four pictures among the shared `objects/`. Each of `levels` holds how much warmer the world is than in 2001 to 2020, `picture` (that number, the bytes and the SHA-256), and the world's totals: `lost` in billions of hours a year, `wonBack` in percent of them, and `money` in billions of 2017 international dollars a year. A picture is a lossless WebP of 720 × 280 cells of half a degree, from 84°N and 180°W. Red is the hours a year one person loses, `((byte - 1) / 254)² × most`, and green those of them won back by moving three hours, with `mostWon`. Zero is the sea.
+
+The hours are for heavy work in the shade, twelve hours on every day of the year, without cooling. The years 2001 to 2020 were already 0.99 °C warmer than 1850 to 1900. The world's totals keep today's population and earnings, so they are not a forecast: say so where they are shown.
 
 ## The Moon-forming impact
 
