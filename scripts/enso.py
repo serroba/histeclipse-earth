@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, groundwater and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, groundwater, ocean acidity and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -252,6 +252,26 @@ def fertiliser(root, raw, source):
     return objects
 
 
+def ocean_acidity(root, raw, source):
+    """The sea's acidity: a list, published byte for byte, and a lossless WebP for each year."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["oceanSoda", "gregorGruber2021"] or
+            info["licence"] != "CC0 1.0" or "10.25921/m5wx-ja34" not in info["credit"] or
+            not info["changes"] or not info["units"] or
+            (info["north"], info["south"], info["columns"], info["rows"]) != (90, -90, 360, 180) or
+            info["scales"] != {"aragonite": [0, 5], "ph": [7.75, 8.35], "change": [-50, 50]}):
+        raise ValueError("Unexpected ocean acidity metadata")
+    rows = info["years"]
+    # The source starts in February 1982, so 1983 is its first whole year.
+    if (not rows or [row[0] for row in rows] != list(range(1983, 1983 + len(rows))) or
+            any(len(row) != 3 or not count(row[1]) or not re.fullmatch("[0-9a-f]{64}", row[2])
+                for row in rows)):
+        raise ValueError("Unexpected year of ocean acidity")
+    if source and {p.name for p in source.glob("*.webp")} != {f"{row[0]}.webp" for row in rows}:
+        raise ValueError("Missing or extra year of ocean acidity")
+    return yearly(root, source, rows, (info["columns"], info["rows"]), "ocean acidity")
+
+
 def groundwater(raw):
     """Aquifers and their trend, and the change by the square degree: one file, byte for byte."""
     info = json.loads(raw)
@@ -398,8 +418,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|groundwater|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, groundwater or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|groundwater|ocean-acidity|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, groundwater, ocean-acidity or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -470,6 +490,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "fertiliser.json").read_bytes()
         objects = fertiliser(root, raw, source)
         dataset("fertiliser", raw)
+    elif version.startswith("ocean-acidity-"):
+        provider = "ocean-acidity"
+        raw = ((source or folder) / "ocean-acidity.json").read_bytes()
+        objects = ocean_acidity(root, raw, source)
+        dataset("ocean-acidity", raw)
     elif version.startswith("groundwater-"):
         provider = "groundwater"
         raw = ((source or folder) / "groundwater.json").read_bytes()
