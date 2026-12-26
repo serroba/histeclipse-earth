@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, groundwater and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -252,6 +252,41 @@ def fertiliser(root, raw, source):
     return objects
 
 
+def groundwater(raw):
+    """Aquifers and their trend, and the change by the square degree: one file, byte for byte."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["jasechko2024Data", "jasechko2024"] or
+            info["licence"] != "CC BY 4.0" or "10.5281/zenodo.10003697" not in info["credit"] or
+            not info["changes"] or list(info["units"]) != ["trend", "years", "outline"] or
+            (info["first"], info["last"], info["against"]) != (1950, 2022, 2000)):
+        raise ValueError("Unexpected groundwater metadata")
+    names = [name for name, *_ in info["aquifers"]]
+    if len(names) != 1693 or len(set(names)) != len(names) or not all(names):
+        raise ValueError("Unexpected aquifers")
+    for name, slope, wells, rings in info["aquifers"]:
+        if abs(slope) > 3 or not count(wells) or not rings:
+            raise ValueError(f"Unexpected trend of {name}")
+        for ring in rings:
+            # A ring is its first corner, then the steps on: a triangle has two of them.
+            if len(ring) < 6 or len(ring) % 2 or any(type(part) is not int for part in ring):
+                raise ValueError(f"Unexpected outline of {name}")
+            if any(not -9000 <= lat <= 9000 for lat in accumulate(ring[::2])) or any(
+                    not -18000 <= lon <= 18000 for lon in accumulate(ring[1::2])):
+                raise ValueError(f"Outline of {name} off the map")
+    squares = info["squares"]
+    corners = [tuple(row[:2]) for row in squares]
+    if not squares or corners != sorted(set(corners)):
+        raise ValueError("Squares out of order")
+    years = info["last"] - info["first"] + 1
+    for south, west, wells, change in squares:
+        if not (-90 <= south < 90 and -180 <= west < 180 and count(wells) and len(change) == years):
+            raise ValueError("Unexpected square")
+        # Against 2000, so that year is nothing; a year without enough wells is null.
+        if change[info["against"] - info["first"]] != 0 or any(
+                metres is not None and (type(metres) is not int or abs(metres) > 1000) for metres in change):
+            raise ValueError("Unexpected change")
+
+
 def mines(raw):
     """Land cleared for mines by cell, every five years: one file, published byte for byte.
 
@@ -363,8 +398,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|groundwater|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, groundwater or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -435,6 +470,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "fertiliser.json").read_bytes()
         objects = fertiliser(root, raw, source)
         dataset("fertiliser", raw)
+    elif version.startswith("groundwater-"):
+        provider = "groundwater"
+        raw = ((source or folder) / "groundwater.json").read_bytes()
+        groundwater(raw)
+        dataset("groundwater", raw)
     elif version.startswith("mines-"):
         provider = "mines"
         raw = ((source or folder) / "mined-land.json").read_bytes()
