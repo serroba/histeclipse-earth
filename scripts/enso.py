@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -161,6 +161,33 @@ def wells(raw):
         raise ValueError("Countries and cells disagree")
 
 
+def dams(raw):
+    """The world's dams, the largest first: one file, published byte for byte.
+
+    Those with a building year, those known to stand by one, and those with neither stay apart."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["globalDamWatch", "vyshnevskyi2023Kakhovka"] or
+            info["licence"] != "CC BY 4.0" or "10.6084/m9.figshare.25988293" not in info["credit"] or
+            not info["changes"] or not info["note"] or
+            info["units"] != {"water": "million cubic metres of room, at most, behind the dam"}):
+        raise ValueError("Unexpected dam metadata")
+    for key, columns, years in (("dated", 4, (1, 2023)), ("standingBy", 4, (1984, 2023)), ("undated", 3, None)):
+        rows = info[key]
+        if not rows or any(len(row) != columns or abs(row[0]) > 90 or abs(row[1]) > 180 or
+                           not (row[-1] is None or row[-1] > 0) or
+                           (years and not (count(row[2]) and years[0] <= row[2] <= years[1])) for row in rows):
+            raise ValueError("Unexpected dam")
+        room = [row[-1] or 0 for row in rows]
+        if room != sorted(room, reverse=True):
+            raise ValueError("Dams out of order")
+    dated = info["dated"]
+    gone, named = info["gone"], [each["dam"] for each in info["named"]]
+    if (any(not 0 <= place < len(dated) or year < dated[place][2] for place, year in gone) or
+            named != sorted(set(named)) or not 0 <= named[0] <= named[-1] < len(dated) or
+            any(not each["name"] or not each["countries"] for each in info["named"])):
+        raise ValueError("Unexpected name or end")
+
+
 def mines(raw):
     """Land cleared for mines by cell, every five years: one file, published byte for byte.
 
@@ -272,8 +299,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -329,6 +356,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "wells.json").read_bytes()
         wells(raw)
         dataset("wells", raw)
+    elif version.startswith("dams-"):
+        provider = "dams"
+        raw = ((source or folder) / "dams.json").read_bytes()
+        dams(raw)
+        dataset("dams", raw)
     elif version.startswith("mines-"):
         provider = "mines"
         raw = ((source or folder) / "mined-land.json").read_bytes()

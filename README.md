@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -127,6 +127,17 @@ python3 -B scripts/enso.py --build mine-outlines-1.1.0 --from-data "$stage"
 ```
 
 The release has a file for each square of 20° that holds the middle of a mine of 5 km² or more, named by its south-west corner: `s40w080.json`. Each row of `mines` holds the mine's number in the source, its land never seen to change, its land cleared in each step, its land seen green again in each step (since 1.1.0), all in hectares, and its rings. The first ring is its edge and the rest are holes. A ring starts with a latitude and a longitude, then has the steps to each next corner, in 1/2000 of a degree. Its last corner joins the first. Corners within 60 m of the line and holes under 5 ha are left out. The viewer reads only the squares in view, close up.
+
+## Dams
+
+Use the independent `dams-X.Y.Z` pin. [Global Dam Watch v1.0](https://doi.org/10.6084/m9.figshare.25988293) is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep the credit and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/dams.py) pins the source, an archive of 70 MB, by digest. Keep that file in the archive. Run the pipeline from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline dams --out "$stage"
+python3 -B scripts/enso.py --build dams-1.0.0 --from-data "$stage"
+```
+
+The release is one file, `dams.json`, with three lists, each with the most room for water first. Each row of `dated` holds latitude, longitude, the year the dam was built and the room behind it in millions of cubic metres, null where the source has none. `standingBy` gives in place of that year the first one the dam is known to stand by. `undated` has no year. `gone` holds a dam's place in `dated` and the year it was removed or destroyed. `named` gives the names of the largest dams and of the largest of any year, by their place in `dated`. The viewer reads it only when a reader turns the dams on.
 
 ## The Moon-forming impact
 
