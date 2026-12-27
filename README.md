@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, the ozone layer, forest loss, farmland, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, close-up ground, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, the ozone layer, forest loss, farmland, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -83,6 +83,17 @@ diff -r docs/releases/relief-1.0.0 "$tmp/docs/releases/relief-1.0.0"
 ```
 
 For updates, pass the staged directory containing `manifest.json` and `4/` as `--from-data` with a new release name. Verify the manifest digest, then the named index. Each `relief-4.json` row gives `[x, y, bytes, sha256]`. Read `releases/objects/<sha256>.webp`. Coordinates start in the northwest. The 679 × 679 RGB image includes two neighbouring cells per edge. Height in metres is `256 * R + G - 11000`. Blue is 0 on land, 128 in lakes and 255 in ocean. Check adjacent borders including the longitude wrap, the sparse mask and the original pixels before publishing. Verify the live files and CORS before changing the viewer pin.
+
+## Close-up ground
+
+Use the independent `ground-X.Y.Z` pin. [NASA's Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/), April 2004, is in the public domain: credit NASA all the same. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/earth_tiles.py) halves NASA's eight tiles at 500 m, pinned by their SHA-256, and cuts them into level 5: 64 × 32 tiles of 675 pixels, about 0.93 km a pixel at the equator. The viewer keeps level 4 and the grid. Run it from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline earth-tiles --out "$stage"
+python3 -B scripts/enso.py --build ground-1.0.0 --from-data "$stage"
+```
+
+The release is the grid, `ground-grid.json`, and eight lists of 256 tiles, one for each of NASA's: `ground-a1` to `ground-d1` in the north from 180°W, `ground-a2` to `ground-d2` in the south. A viewer reads only the lists its view needs. Each row of `tiles` gives `[x, y, bytes, sha256]`: read `releases/objects/<sha256>.webp`. Coordinates start in the northwest, `x` eastward and `y` southward, 5.625° a tile. The tiles are lossy WebPs. Version 1.0.0 holds the viewer's own files, byte for byte.
 
 ## Gas flares
 

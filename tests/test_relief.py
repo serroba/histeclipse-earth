@@ -38,7 +38,9 @@ class ReliefTest(unittest.TestCase):
                 release(out, version)
 
     def test_reject_lossy_or_wrong_size(self):
-        raw = bytearray(next((SITE / "releases/objects").glob("*.webp")).read_bytes())
+        # One of the terrain's own: the other WebPs here are of other sizes and kinds.
+        rows = json.loads((SITE / "releases/relief-1.0.0/relief-4.json").read_bytes())["tiles"]
+        raw = bytearray((SITE / "releases/objects" / f"{rows[0][3]}.webp").read_bytes())
         raw[21] ^= 1
         with self.assertRaisesRegex(ValueError, "dimensions"):
             validate_relief(raw)
