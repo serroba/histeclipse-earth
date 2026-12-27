@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, the ozone layer, forest loss, farmland, heat and work and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, close-up ground, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, the ozone layer, forest loss, farmland, heat and work and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -19,6 +19,10 @@ SERIES = {
 }
 
 
+GROUND_CREDIT = ("NASA Blue Marble Next Generation, April 2004, with topography and bathymetry,"
+                 " NASA Earth Observatory (Reto Stöckli)")
+GROUND_CHANGES = ("Halved from 500 m to about 0.93 km a pixel at the equator, cut into tiles of 675 pixels"
+                  " and packed as WebP at quality 85")
 FLARE_YEARS = 14
 IMPACT_BYTES = 8_000_000
 
@@ -212,6 +216,65 @@ def night_lights(root, raw, source):
     if source and {p.name for p in source.glob("*.webp")} != {f"{row[0]}.webp" for row in rows}:
         raise ValueError("Missing or extra year of night lights")
     return yearly(root, source, rows, (info["columns"], info["rows"]), "night lights")
+
+
+def validate_photo(raw):
+    """A lossy WebP of 675 pixels a side, as the viewer's pipeline cuts the Blue Marble."""
+    if (not 30 <= len(raw) <= 1048576 or raw[:4] != b"RIFF" or
+            int.from_bytes(raw[4:8], "little") != len(raw) - 8 or
+            raw[8:16] != b"WEBPVP8 " or raw[23:26] != b"\x9d\x01\x2a"):
+        raise ValueError("Expected a lossy WebP of the ground")
+    size = tuple(int.from_bytes(raw[at:at + 2], "little") & 16383 for at in (26, 28))
+    if size != (675, 675):
+        raise ValueError("Unexpected ground dimensions")
+
+
+def ground(root, folder, source, dataset):
+    """Publish the Blue Marble's sharpest level: a list for each of NASA's eight tiles."""
+    grid = (source / "manifest.json" if source else folder / "ground-grid.json").read_bytes()
+    info = json.loads(grid)
+    level = info["levels"][-1]
+    parts = [f"{column}{row}" for row in "12" for column in "ABCD"]
+    if (info["tileSize"] != 675 or info["path"] != "{z}/{x}/{y}.webp" or
+            (level["z"], level["columns"], level["rows"]) != (5, 64, 32) or
+            [re.search(r"world\.topo\.bathy\.200404\.3x21600x21600\.(\w\d)\.jpg$", each["url"])[1]
+             for each in level["sources"]] != parts):
+        raise ValueError("Unexpected ground grid")
+    dataset("ground-grid", grid)
+    cells = {(x, y) for x in range(64) for y in range(32)}
+    if source and {source / f"5/{x}/{y}.webp" for x, y in cells} != set((source / "5").rglob("*.webp")):
+        raise ValueError("Missing or extra ground tile")
+    objects = set()
+    for part in parts:
+        name = f"ground-{part.lower()}"
+        west, north = "ABCD".index(part[0]) * 16, (int(part[1]) - 1) * 16
+        keys = [(x, y) for x in range(west, west + 16) for y in range(north, north + 16)]
+        if not source:
+            stored = json.loads((folder / f"{name}.json").read_bytes())["tiles"]
+            if [tuple(row[:2]) for row in stored] != keys:
+                raise ValueError("Wrong ground tiles")
+        rows = []
+        for i, (x, y) in enumerate(keys):
+            if source:
+                raw = (source / f"5/{x}/{y}.webp").read_bytes()
+                sha = digest(raw)
+            else:
+                sha = stored[i][3]
+                if not re.fullmatch("[0-9a-f]{64}", sha):
+                    raise ValueError("Invalid tile digest")
+                raw = (root / "objects" / f"{sha}.webp").read_bytes()
+                if digest(raw) != sha:
+                    raise ValueError(f"Corrupt ground tile {x}/{y}")
+            validate_photo(raw)
+            path = root / "objects" / f"{sha}.webp"
+            if source:
+                put(path, raw, True)
+            objects.add(path)
+            rows.append([x, y, len(raw), sha])
+        dataset(name, encode(dict(
+            schemaVersion=1, sources=["blueMarble"], credit=GROUND_CREDIT, licence="Public domain",
+            changes=GROUND_CHANGES, level=5, tiles=rows)))
+    return objects
 
 
 def yearly(root, source, rows, size, what):
@@ -586,8 +649,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -728,6 +791,9 @@ def release(root, version, source=None):
     elif version.startswith("relief-"):
         provider = "relief"
         objects = relief(root, folder, source, dataset)
+    elif version.startswith("ground-"):
+        provider = "ground"
+        objects = ground(root, folder, source, dataset)
     elif currents:
         provider = "currents"
         header = (source / "ocean-currents/index.json" if build else folder / "ocean-currents.json").read_bytes()
