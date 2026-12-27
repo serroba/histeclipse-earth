@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, forest loss, heat and work and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, forest loss, farmland, heat and work and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -335,6 +335,31 @@ def forest_loss(root, raw, source):
     return yearly(root, source, rows, (info["columns"], info["rows"]), "forest loss")
 
 
+#: The years farmland is mapped, as astronomical years: 10,000 BCE is -9999. The viewer keeps 2023.
+FARMED = [*range(-9999, 0, 1000), 1, *range(100, 1701, 100), *range(1710, 2021, 10)]
+
+
+def farmland(root, raw, source):
+    """Land cropped and grazed: a list, published byte for byte, and a lossless WebP a step."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["hyde33"] or
+            info["licence"] != "CC BY 3.0" or
+            # The database, the paper its makers ask for, and the copy it was read from.
+            any(doi not in info["credit"] for doi in
+                ("10.24416/UU01-94FNH0", "10.5194/essd-9-927-2017", "10.5281/zenodo.23208896")) or
+            not info["changes"] or set(info["units"]) != {"red", "green"} or
+            (info["north"], info["south"], info["columns"], info["rows"]) != (90, -90, 1440, 720)):
+        raise ValueError("Unexpected farmland metadata")
+    rows = info["years"]
+    if ([row[0] for row in rows] != FARMED or
+            any(len(row) != 3 or not count(row[1]) or not re.fullmatch("[0-9a-f]{64}", row[2])
+                for row in rows)):
+        raise ValueError("Unexpected year of farmland")
+    if source and {p.name for p in source.glob("*.webp")} != {f"{row[0]}.webp" for row in rows}:
+        raise ValueError("Missing or extra year of farmland")
+    return yearly(root, source, rows, (info["columns"], info["rows"]), "farmland")
+
+
 def ocean_acidity(root, raw, source):
     """The sea's acidity: a list, published byte for byte, and a lossless WebP for each year."""
     info = json.loads(raw)
@@ -525,8 +550,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|forest-loss|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, forest-loss, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, forest-loss, farmland, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -617,6 +642,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "forest-loss.json").read_bytes()
         objects = forest_loss(root, raw, source)
         dataset("forest-loss", raw)
+    elif version.startswith("farmland-"):
+        provider = "farmland"
+        raw = ((source or folder) / "farmland.json").read_bytes()
+        objects = farmland(root, raw, source)
+        dataset("farmland", raw)
     elif version.startswith("ocean-acidity-"):
         provider = "ocean-acidity"
         raw = ((source or folder) / "ocean-acidity.json").read_bytes()
