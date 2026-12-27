@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -201,6 +201,19 @@ python3 -B scripts/enso.py --build land-water-1.0.0 --from-data "$stage"
 The release is one list, `land-water.json`, and a picture for each year from 2003 to 2025 but 2017 and 2018 among the shared `objects/`. A row of `years` holds the year, its picture's bytes and SHA-256. A picture is a lossless WebP of 360 × 180 squares of one degree, from 90°N and 180°W. A byte is the water on and under the land, in centimetres spread over the ground, against the mean of April 2002 to March 2020. It runs from `scale`'s least at byte 1 to its most at byte 255. Zero is sea, Greenland or Antarctica.
 
 The satellites feel all the water at once: snow, ice, rivers, lakes, soil and groundwater. They blur it over some 300 km, so a square is not a measurement of its own. The seasons are taken out before a year is averaged, as the satellites missed months. The viewer keeps the trend and the land's total.
+
+## Haze
+
+Use the independent `haze-X.Y.Z` pin. The [CAMS global reanalysis, EAC4](https://doi.org/10.24381/fd75fff2), by the Copernicus Atmosphere Monitoring Service, is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep the credit, its two Copernicus notices and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/haze.py) asks the Atmosphere Data Store for the months, 85 MB, with an account's key, and pins them by a digest of their numbers. Run it from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline haze --out "$stage"
+python3 -B scripts/enso.py --build haze-1.0.0 --from-data "$stage"
+```
+
+The release is one list, `haze.json`, and a picture for each year from 2003 among the shared `objects/`. A row of `years` holds the year, its picture's bytes and SHA-256. A picture is a lossless WebP of 360 × 180 squares of one degree, from 90°N and 180°W. A byte is the year's mean aerosol optical depth at 550 nm, from `scale`'s least at byte 1 to its most at byte 255. Zero is unknown.
+
+It counts every particle in the whole depth of the air: desert dust and sea salt as well as smoke and pollution. It is a model kept to what satellites measured, and says little of the air at the ground. The viewer keeps the average, the change and the two curves.
 
 ## Ocean acidity
 
