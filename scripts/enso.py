@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, heat and work and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, forest loss, heat and work and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -312,6 +312,29 @@ def haze(root, raw, source):
     return yearly(root, source, rows, (info["columns"], info["rows"]), "haze")
 
 
+def forest_loss(root, raw, source):
+    """Forest lost: a list, published byte for byte, and a lossless WebP for each year from 2001."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or
+            info["sources"] != ["globalForestChange", "forestExtentGrid", "forestLossDrivers"] or
+            info["licence"] != "CC BY 4.0" or
+            # The credit the makers of the maps ask for wherever they are shown.
+            "Hansen/UMD/Google/USGS/NASA" not in info["credit"] or
+            any(doi not in info["credit"] for doi in
+                ("10.1126/science.1244693", "10.5281/zenodo.21921989", "10.5281/zenodo.19485190")) or
+            not info["changes"] or not info["units"] or
+            (info["north"], info["south"], info["columns"], info["rows"]) != (90, -90, 1440, 720)):
+        raise ValueError("Unexpected forest loss metadata")
+    rows = info["years"]
+    if (not rows or [row[0] for row in rows] != list(range(2001, 2001 + len(rows))) or
+            any(len(row) != 3 or not count(row[1]) or not re.fullmatch("[0-9a-f]{64}", row[2])
+                for row in rows)):
+        raise ValueError("Unexpected year of forest loss")
+    if source and {p.name for p in source.glob("*.webp")} != {f"{row[0]}.webp" for row in rows}:
+        raise ValueError("Missing or extra year of forest loss")
+    return yearly(root, source, rows, (info["columns"], info["rows"]), "forest loss")
+
+
 def ocean_acidity(root, raw, source):
     """The sea's acidity: a list, published byte for byte, and a lossless WebP for each year."""
     info = json.loads(raw)
@@ -502,8 +525,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|forest-loss|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, forest-loss, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -589,6 +612,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "haze.json").read_bytes()
         objects = haze(root, raw, source)
         dataset("haze", raw)
+    elif version.startswith("forest-loss-"):
+        provider = "forest-loss"
+        raw = ((source or folder) / "forest-loss.json").read_bytes()
+        objects = forest_loss(root, raw, source)
+        dataset("forest-loss", raw)
     elif version.startswith("ocean-acidity-"):
         provider = "ocean-acidity"
         raw = ((source or folder) / "ocean-acidity.json").read_bytes()
