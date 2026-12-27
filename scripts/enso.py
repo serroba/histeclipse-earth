@@ -1,4 +1,4 @@
-"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, forest loss, farmland, heat and work and simulated impact or verify published releases offline."""
+"""Package Histeclipse's ocean maps, relief, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, the ozone layer, forest loss, farmland, heat and work and simulated impact or verify published releases offline."""
 
 import argparse
 import hashlib
@@ -312,6 +312,42 @@ def haze(root, raw, source):
     return yearly(root, source, rows, (info["columns"], info["rows"]), "haze")
 
 
+def ozone(root, raw, source):
+    """The ozone layer day by day: a list, and a lossless WebP for each half of each season."""
+    info = json.loads(raw)
+    if (info["schemaVersion"] != 1 or info["sources"] != ["camsEac4"] or
+            info["licence"] != "CC BY 4.0" or
+            # The data and the paper its makers ask for.
+            any(doi not in info["credit"] for doi in
+                ("10.24381/d58bbf47", "10.5194/acp-19-3515-2019")) or
+            # Copernicus asks for both of these wherever its data is changed and passed on.
+            "Contains modified Copernicus" not in info["credit"] or
+            "neither the European Commission nor ECMWF is responsible" not in info["credit"] or
+            not info["changes"] or info["units"] != {"R": "km", "G": "km", "B": "Dobson units"}):
+        raise ValueError("Unexpected ozone metadata")
+    # How to read a picture: one kind of image, its days stacked one under the other.
+    [kind] = info["raster"]["images"]
+    grid = kind["grid"]
+    if ((kind["files"], kind["of"], kind["stack"]) !=
+            ("../objects/<sha256>.webp", "pictures", "days") or
+            (grid["rows"], grid["columns"], grid["north"], grid["west"], grid["step"]) !=
+            (61, 120, 90, 0, 3)):
+        raise ValueError("Unexpected ozone grid")
+    listed = info["pictures"]
+    # Each season runs from 1 July to 31 December: 92 days, then 92 more.
+    firsts = [f"{year}-{month}-01" for year in range(2003, 2003 + len(listed) // 2)
+              for month in ("07", "10")]
+    if (not listed or [each["first"] for each in listed] != firsts or
+            any(set(each) != {"first", "days", "bytes", "sha256"} or each["days"] != 92 or
+                not count(each["bytes"]) or not re.fullmatch("[0-9a-f]{64}", each["sha256"])
+                for each in listed)):
+        raise ValueError("Unexpected picture of ozone")
+    if source and {p.name for p in source.glob("*.webp")} != {f"{each}.webp" for each in firsts}:
+        raise ValueError("Missing or extra picture of ozone")
+    rows = [(each["first"], each["bytes"], each["sha256"]) for each in listed]
+    return yearly(root, source, rows, (120, 61 * 92), "ozone")
+
+
 def forest_loss(root, raw, source):
     """Forest lost: a list, published byte for byte, and a lossless WebP for each year from 2001."""
     info = json.loads(raw)
@@ -550,8 +586,8 @@ def impact(raw, folder):
 
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, forest-loss, farmland, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -637,6 +673,11 @@ def release(root, version, source=None):
         raw = ((source or folder) / "haze.json").read_bytes()
         objects = haze(root, raw, source)
         dataset("haze", raw)
+    elif version.startswith("ozone-"):
+        provider = "ozone"
+        raw = ((source or folder) / "ozone.json").read_bytes()
+        objects = ozone(root, raw, source)
+        dataset("ozone", raw)
     elif version.startswith("forest-loss-"):
         provider = "forest-loss"
         raw = ((source or folder) / "forest-loss.json").read_bytes()

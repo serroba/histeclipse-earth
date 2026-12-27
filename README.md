@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, forest loss, farmland, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, the ozone layer, forest loss, farmland, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -214,6 +214,19 @@ python3 -B scripts/enso.py --build haze-1.0.0 --from-data "$stage"
 The release is one list, `haze.json`, and a picture for each year from 2003 among the shared `objects/`. A row of `years` holds the year, its picture's bytes and SHA-256. A picture is a lossless WebP of 360 × 180 squares of one degree, from 90°N and 180°W. A byte is the year's mean aerosol optical depth at 550 nm, from `scale`'s least at byte 1 to its most at byte 255. Zero is unknown.
 
 It counts every particle in the whole depth of the air: desert dust and sea salt as well as smoke and pollution. It is a model kept to what satellites measured, and says little of the air at the ground. The viewer keeps the average, the change and the two curves.
+
+## Ozone
+
+Use the independent `ozone-X.Y.Z` pin. The [CAMS global reanalysis, EAC4](https://doi.org/10.24381/d58bbf47), by the Copernicus Atmosphere Monitoring Service, is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep the credit, its two Copernicus notices, the reference to [Inness et al. (2019)](https://doi.org/10.5194/acp-19-3515-2019) and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/ozone_shell.py) asks the Atmosphere Data Store for each season with an account's key, and pins them by a digest of their numbers. Run it from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline ozone-shell --out "$stage"
+python3 -B scripts/enso.py --build ozone-1.0.0 --from-data "$stage"
+```
+
+The release is one list, `ozone.json`, and two pictures for each year from 2003 to 2025 among the shared `objects/`: July to September, and October to December. An entry of `pictures` holds its first day, its days, its bytes and SHA-256. A picture is a lossless WebP of 120 × 61 points a day, every three degrees from 90°N and 0°E, its 92 days one under the other. Red and green are the lower and upper heights, in kilometres, of the surface where ozone's partial pressure is 12 mPa, and blue is the total ozone in Dobson units. `raster` says how to read each. Red zero is the hole: no height holds that much ozone.
+
+It is a model kept to what satellites measured, and its heights are no finer than the three to five kilometres between the levels read. Version 1.0.0 was repacked without loss from the PNGs the viewer served until then: every point was compared. The viewer keeps the October maps, the record and each day's area.
 
 ## Forest loss
 
