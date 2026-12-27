@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Terrain, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, forest loss, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -214,6 +214,19 @@ python3 -B scripts/enso.py --build haze-1.0.0 --from-data "$stage"
 The release is one list, `haze.json`, and a picture for each year from 2003 among the shared `objects/`. A row of `years` holds the year, its picture's bytes and SHA-256. A picture is a lossless WebP of 360 × 180 squares of one degree, from 90°N and 180°W. A byte is the year's mean aerosol optical depth at 550 nm, from `scale`'s least at byte 1 to its most at byte 255. Zero is unknown.
 
 It counts every particle in the whole depth of the air: desert dust and sea salt as well as smoke and pollution. It is a model kept to what satellites measured, and says little of the air at the ground. The viewer keeps the average, the change and the two curves.
+
+## Forest loss
+
+Use the independent `forest-loss-X.Y.Z` pin. [Global Forest Change 2000–2025, v1.13](https://glad.earthengine.app/view/global-forest-change), by Hansen and others at the University of Maryland, is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), as are [the forest of 2000 on a quarter degree](https://doi.org/10.5281/zenodo.21921989) and [the causes](https://doi.org/10.5281/zenodo.19485190). Keep the credit "Hansen/UMD/Google/USGS/NASA" and the changes in the file. The [viewer's pipeline](https://github.com/serroba/histeclipse/blob/main/data-pipeline/src/histeclipse_pipeline/forest_loss.py) counts 280 tiles, 9.2 GB, one at a time, and pins the counts by a digest. Keep the tiles in the archive, outside both repositories. Run it from the viewer's `data-pipeline/` with a fresh staging folder, then publish from this repository.
+
+```sh
+uv run --locked histeclipse-pipeline forest-loss --out "$stage"
+python3 -B scripts/enso.py --build forest-loss-1.0.0 --from-data "$stage"
+```
+
+The release is one list, `forest-loss.json`, and a picture for each year from 2001 among the shared `objects/`. A row of `years` holds the year, its picture's bytes and SHA-256. A picture is a lossless WebP of 1440 × 720 squares of a quarter degree, from 90°N and 180°W. A byte is the share of the square's forest of 2000 lost in the year, as ((byte − 1) / 252) squared. Zero is unknown: under 5% of the square was forest.
+
+Loss is not the same as deforestation: burnt or logged forest can grow back. The makers mapped the years before 2011 by an older method, so do not read a trend across them, and they ask that no area be worked out by counting the map's points. The viewer keeps the loss of all the years and its causes.
 
 ## Ocean acidity
 
