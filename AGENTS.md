@@ -39,3 +39,8 @@ Read [the bandwidth monitor](README.md#bandwidth-monitoring). Check both the dai
 ## Storage checks for every PR
 
 Read [the PR storage report](README.md#pr-storage-report) in the **Verify and publish** run summary. Earth warns above 550,000,000 bytes and fails above 750,000,000. Count shared objects once. Publishing a correction should add only new objects and metadata. Check the change against the base, largest folders and remaining space. Review growth over 10 MB or growing collections with the maintainer. If the base cannot be measured, fix the comparison before merging. Never remove published releases or raise the budget to pass CI. Keep `scripts/pages_report.py` and its tests aligned with Earth, Universe and the viewer's `.github/scripts/`.
+
+**Mekong Delta** — See the [pilot](README.md#mekong-delta). Keep the verified
+class grid on Earth, the raw sources private and the fallback globe in the viewer.
+Preserve CC BY-NC-SA 4.0 for terrain derivatives and both WorldDEM-30 notices for
+the water mask. A new grid needs a new version and an independent connectivity check.
