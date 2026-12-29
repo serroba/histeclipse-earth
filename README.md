@@ -309,3 +309,21 @@ python3 -B scripts/enso.py --build moon-impact-1.0.0 --from-data "$stage"
 5. From the next multiple of four bytes, a 32-bit float for each particle: how far out its orbit settles, or 0 if it has none.
 
 The viewer reads the release only when a reader opens the Moon's formation clock. Without it, the clock plays a simpler drawing.
+
+## Mekong Delta
+
+The [Mekong pilot](https://github.com/serroba/histeclipse/issues/2550) packs all six
+comparisons into one 1800 × 1800 indexed PNG. Each red value is the class in
+`mekong.json`. At 242,605 bytes it costs less than 36 separate tiles of the same
+region. Only opening the close-up requests it. A thousand cold visits add about
+0.25 GB. The globe still works when this release is unavailable.
+
+1. Rebuild and independently check the class grid in the private Mekong archive as
+   described in the viewer's publishing guide. Keep sources outside the site.
+2. To reproduce in a fresh output tree, run
+   `python3 -B scripts/enso.py --build mekong-1.0.0 --from-data "$stage"` with
+   `classes.png` in the staging folder. The publisher requires the reviewed digest.
+   Preserve the file, header and notices for every old version when correcting it.
+3. Verify all three deployed files and CORS before the viewer pins the manifest.
+   Elevation derivatives are CC BY-NC-SA 4.0. The Copernicus water mask retains its
+   own terms and both notices on the landing page and in the header.

@@ -647,10 +647,46 @@ def impact(raw, folder):
     return {run["path"]: packed}
 
 
+def mekong(root, source, dataset):
+    """A single lossless lookup for six heights. Pin the independently verified output."""
+    sha = "cea233561846614f598ebaa41cf6f475569a25702f2be916e22b1ca3a43b2db2"
+    path = root / "objects" / f"{sha}.png"
+    raw = ((source / "classes.png") if source else path).read_bytes()
+    if digest(raw) != sha:
+        raise ValueError("Unexpected Mekong connectivity grid")
+    put(path, raw, source is not None)
+    dataset("mekong", encode(dict(
+        schemaVersion=1, sources=["mekongDeltaDTM", "seeger2026", "copernicusWbm"],
+        sha256=sha, bytes=len(raw), width=1800, height=1800,
+        crs="EPSG:32648", origin=[582470.4266572336, 1061048.6455016858],
+        cellMetres=30.352793553864597, pinLonLat=[106, 9.35], cm=[0, 20, 50, 100, 200, 500],
+        classes=["unused", "ocean", "lake", "river", "unknown", "unreached",
+                 "connected at zero", "buffer sensitive", "20 cm", "50 cm", "100 cm",
+                 "200 cm", "500 cm"],
+        method="First tested rise reaching land from the ocean via rivers or lower land "
+               "sharing an edge. Lakes and gaps block flow. The two buffers are 320 and "
+               "1152 cells. Static heights relative to 1993–July 2021 mean sea level.",
+        credit="Seeger & Minderhoud (2026), DeltaDTM v1.1 referenced to mean sea level "
+               "(MDT HYBRID-CNES-CLS2022) for the Mekong Delta, "
+               "https://doi.org/10.5281/zenodo.18347786 and https://doi.org/10.1038/s41598-026-38315-y "
+               "after Pronk (2024), https://doi.org/10.4121/21997565.V4. "
+               "Cropped and classified. Elevation derivatives CC BY-NC-SA 4.0 "
+               "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+        water="Water mask reprojected and classified, produced using Copernicus WorldDEM-30 "
+              "© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided "
+              "under COPERNICUS by the European Union and ESA; all rights reserved. "
+              "The organisations in charge of the Copernicus programme by law or by delegation "
+              "do not incur any liability for any use of the Copernicus WorldDEM-30. "
+              "Retain these notices and observe https://dataspace.copernicus.eu/sites/default/"
+              "files/media/files/2025-06/copernicus_contributing_mission_data_access_v2_cop_dem_licenses.pdf#page=22",
+    )))
+    return {path}
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -788,6 +824,11 @@ def release(root, version, source=None):
         for name, data in binaries.items():
             put(folder / name, data, build)
         dataset("moon-impact", raw)
+    elif version == "mekong-1.0.0":
+        provider = "mekong"
+        objects = mekong(root, source, dataset)
+    elif version.startswith("mekong-"):
+        raise ValueError("Unknown Mekong release")
     elif version.startswith("relief-"):
         provider = "relief"
         objects = relief(root, folder, source, dataset)
