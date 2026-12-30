@@ -1,0 +1,1 @@
+{"datasets":[{"bytes":7643,"file":"energy-rates.csv","id":"energy-rates","sha256":"d41c15e7cabefb0249177e7052e0dc8cc3e86744518ed8d504c99d09b3937d19"},{"bytes":5450,"file":"sources.json","id":"sources","sha256":"4cf6a59de35bcf40945d07f236d24c118ab5e5eb7857a34d0756e794f96bd4f4"}],"release":"energy-rates-1.0.0","schemaVersion":1,"source":"energy-rates"}

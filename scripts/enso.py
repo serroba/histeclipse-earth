@@ -1,6 +1,8 @@
 """Package Histeclipse's ocean maps, relief, close-up ground, gas flares, wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, the ozone layer, forest loss, farmland, heat and work and simulated impact or verify published releases offline."""
 
 import argparse
+import calendar
+import csv
 import hashlib
 import json
 import math
@@ -8,6 +10,7 @@ import re
 import struct
 import zlib
 from collections import defaultdict
+from decimal import Decimal
 from itertools import accumulate
 from pathlib import Path
 
@@ -858,10 +861,72 @@ def sweden_balances(folder, dataset):
     dataset("sources", notes)
 
 
+def energy_rates(folder, dataset):
+    """Recalculate each rate using only the matched stage and full calendar year."""
+    raw = (folder / "energy-rates.csv").read_bytes()
+    notes = (folder / "sources.json").read_bytes()
+    meta = json.loads(notes)
+    if (meta["schemaVersion"] != 1 or meta["sha256"] != digest(raw)
+            or meta["sources"] != ["eiaUsHistory", "energimyndighetenBalances", "usCensusResidents", "worldBankWdi"]
+            or len(meta["credits"]) != 4
+            or any(not item["credit"] or not item["terms"] for item in meta["credits"])
+            or meta["credits"][1]["credit"] != "Bearbetad statistik från Energimyndighetens webbplats."
+            or meta["credits"][3]["licence"] != "https://creativecommons.org/licenses/by/4.0/"
+            or not all(meta[key] for key in ("US", "SE", "limits", "method", "changes"))
+            or [item["id"] for item in meta["inputs"]] != [
+                "US_primary_total", "SE_supply_and_final", "P25-465", "HS-1", "SP.POP.TOTL"]
+            or any(not re.fullmatch("[0-9a-f]{64}", item["sha256"]) for item in meta["inputs"])):
+        raise ValueError("Invalid energy rate provenance or checksum")
+
+    def totals(path, index):
+        source = (SITE / "releases" / path).read_bytes()
+        if digest(source) != meta["inputs"][index]["sha256"]:
+            raise ValueError("Unexpected national energy input")
+        return {int(row["year"]): row for row in csv.DictReader(source.decode().splitlines())}
+
+    us = totals("us-history-1.0.0/us-history.csv", 0)
+    se = totals("se-balances-1.0.0/se-balances.csv", 1)
+    header = ("year days US_population US_population_source US_primary_TJ US_primary_W_per_person "
+              "SE_population SE_population_source SE_international_aviation SE_supply_TJ "
+              "SE_supply_W_per_person SE_final_TJ SE_final_W_per_person").split()
+    lines = raw.decode("ascii").splitlines()
+    if len(lines) != 78 or lines[0].split(",") != header:
+        raise ValueError("Unexpected energy rate columns or years")
+    population = ["year,US_population,SE_population"]
+
+    def pair(tj, people, days):
+        if not re.fullmatch("[1-9][0-9]*", people):
+            raise ValueError("Expected positive population")
+        watts = tj * 10**12 / (int(people) * days * 86400)
+        return [f"{tj:.3f}", f"{watts:.4f}"]
+
+    for year, line in enumerate(lines[1:], 1949):
+        row = line.split(",")
+        if len(row) != len(header):
+            raise ValueError(f"Wrong field count for {year}")
+        days = 365 + calendar.isleap(year)
+        basis = "P25-465" if year == 1949 else "HS-1" if year < 1980 else "WDI"
+        expected = [str(year), str(days), row[2], basis]
+        expected.extend(pair(Decimal(us[year]["primary_total"]) * Decimal("1055055.85262"), row[2], days))
+        if year < 1970:
+            expected.extend([""] * 7)
+        else:
+            expected.extend([row[6], "WDI", "included" if year < 1990 else "excluded"])
+            for field in ("supply_TWh", "final_TWh"):
+                expected.extend(pair(Decimal(se[year][field]) * 3600, row[6], days))
+        if row != expected:
+            raise ValueError(f"Energy rate or scope mismatch for {year}")
+        population.append(f"{year},{row[2]},{row[6]}")
+    if digest(("\n".join(population) + "\n").encode()) != meta["populationSha256"]:
+        raise ValueError("Population checksum mismatch")
+    dataset("energy-rates", raw, ".csv")
+    dataset("sources", notes)
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|energy|us-history|se-balances|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, energy, us-history, se-balances, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|energy|energy-rates|us-history|se-balances|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, energy, energy-rates, us-history, se-balances, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -998,6 +1063,9 @@ def release(root, version, source=None):
     elif version.startswith("us-history-"):
         provider = "us-history"
         us_history(source or folder, dataset)
+    elif version.startswith("energy-rates-"):
+        provider = "energy-rates"
+        energy_rates(source or folder, dataset)
     elif version.startswith("energy-"):
         provider = "energy"
         energy(source or folder, build, dataset)
