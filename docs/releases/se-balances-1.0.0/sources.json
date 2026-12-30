@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    "energimyndighetenBalances",
+    "unEnergyBalances"
+  ],
+  "accessed": "2026-12-30",
+  "sha256": "af51b8ee85f380cefb6510e0cd1ba4715a9e36393c355a0887e6318cdefbf0ba",
+  "credits": [
+    {
+      "credit": "Bearbetad statistik från Energimyndighetens webbplats.",
+      "url": "https://www.energimyndigheten.se/statistik/officiell-energistatistik/energibalanser/arlig-energibalans/",
+      "terms": "https://www.energimyndigheten.se/statistik/statistik/anvandarvillkor/",
+      "updated": "2026-11-18T08:00:00Z",
+      "changes": "Histeclipse aligned two annual tables for Sweden, translated categories and notes, and formatted energy values to three decimal places in TWh. Decimal places do not establish measurement precision."
+    },
+    {
+      "credit": "UNdata, United Nations Statistics Division, Energy Balances 1.0.",
+      "terms": "https://data.un.org/Host.aspx?Content=UNdataUse",
+      "changes": "Selected total supply and final energy consumption for Sweden (752), 1990–2024, and rounded to 0.001 TJ. All 70 observations have ESTIMATE=N and no footnotes."
+    }
+  ],
+  "supplyNotes": [
+    "Biofuels include other fuels through 1982. Coal and coke include blast furnace and coke oven gases.",
+    "Crude oil and petroleum products include international aviation through 1989. Primary heat covers heat pumps in district heating plants.",
+    "Hydropower includes wind through 1989. Retain the zeros in the wind column. Net electricity imports are imports less exports.",
+    "The gas series combines natural gas and town gas. The 2020 figure was revised."
+  ],
+  "finalNotes": [
+    "Coal and coke include blast furnace and coke oven gases. Petroleum products include international aviation through 1989.",
+    "Gas includes natural gas and town gas. District heating includes ready-made heat. The 2025 release revised 2024 industrial use."
+  ],
+  "codes": {
+    "..": "No separate value reported. Applies to supply solar in 1970–2010 and final other fuels in 1970–1982.",
+    "": "Outside UN comparison coverage.",
+    "0.000": "Reported zero, including grouped categories."
+  },
+  "accounting": "Compare national supply with UN supply and final consumption with UN final consumption. Multiply TWh by 3,600 for TJ. Supply includes nuclear fuel and net electricity trade. Final consumption includes electricity and district heating. Do not add those stages or add UN totals to national totals. Boundaries, revisions and rounding can differ.",
+  "inputs": [
+    {
+      "id": "EN0202_1",
+      "url": "https://pxexternal.energimyndigheten.se/api/v1/sv/Energimyndighetens_statistikdatabas/Officiell_energistatistik/Arlig_energibalans/Total_tillforsel_och_total_anvandning_av_energi/EN0202_1.px",
+      "sha256": "ecde15bcbcc74a373cc8d754fece5e6db65a5a032c13da3e68b09c9336070930"
+    },
+    {
+      "id": "EN0202_8",
+      "url": "https://pxexternal.energimyndigheten.se/api/v1/sv/Energimyndighetens_statistikdatabas/Officiell_energistatistik/Arlig_energibalans/Total_slutlig_energianvandning/EN0202_8.px",
+      "sha256": "88ce12c625f3a04fdc9e43ac164c5d5253085e72809d9fb2601bdf02f209524f"
+    },
+    {
+      "id": "B07_GA",
+      "url": "https://data.un.org/WS/rest/data/UNSD,DF_UNData_EnergyBalance,1.0/.B09_TE.B07_GA.HSO?startPeriod=1990",
+      "sha256": "ce319c243ec4d22e683af45f71bc1014121b65822f2753e0587a4b8b30c71eba"
+    },
+    {
+      "id": "B25_FEC",
+      "url": "https://data.un.org/WS/rest/data/UNSD,DF_UNData_EnergyBalance,1.0/.B09_TE.B25_FEC.HSO?startPeriod=1990",
+      "sha256": "f5e99c4a03c0e35199dd02fad30ef79a59761e6c8310b89c89f0f58e1941e48e"
+    }
+  ]
+}
