@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import re
 import struct
 import zlib
@@ -683,10 +684,54 @@ def mekong(root, source, dataset):
     return {path}
 
 
+def energy(folder, build, dataset):
+    """Retain the pipeline's audit header and pin each reporting area for direct lookup."""
+    audit = (folder / ("manifest.json" if build else "energy.json")).read_bytes()
+    info = json.loads(audit)
+    first, last = info["first"], info["last"]
+    if (info["schemaVersion"] != 1 or info["sources"] != ["unEnergyBalances"] or
+            "United Nations Statistics Division" not in info["credit"] or
+            "attribution to UNdata and UNSD" not in info["licence"] or
+            not info["changes"] or info["units"] != "TJ" or first != 1990 or last < first or
+            not info["files"]):
+        raise ValueError("Unexpected energy metadata")
+    header = ("schemaVersion", "sources", "credit", "licence", "changes", "accessed",
+              "units", "sdmxTest", "first")
+    expected = {name: row["observations"] for name, row in info["inputs"].items()}
+    expected.update(info["generation"]["observations"])
+    counts = defaultdict(int)
+    signed = {"electricityExports", "electricityLosses", "electricityOwnUse", "plantElectricity",
+              "plantHeat", "chpElectricity", "chpHeat"}
+    dataset("energy", audit)
+    for area, pin in sorted(info["files"].items()):
+        if not re.fullmatch(r"[0-9]{3}", area):
+            raise ValueError("Invalid energy reporting area")
+        raw = (folder / f"{area}.json").read_bytes()
+        if pin != {"bytes": len(raw), "sha256": digest(raw)}:
+            raise ValueError(f"Energy file mismatch for {area}")
+        country = json.loads(raw)
+        if (country["area"] != area or "final" not in country["series"] or
+                any(country[key] != info[key] for key in header)):
+            raise ValueError(f"Unexpected energy metadata for {area}")
+        for field, column in country["series"].items():
+            values = column["tj"]
+            observed = {first + i for i, value in enumerate(values) if value is not None}
+            if (len(values) != last - first + 1 or not observed or
+                    any(type(v) not in (int, float) or not math.isfinite(v) or
+                        (v < 0 and field not in signed) for v in values if v is not None) or
+                    not set(column["estimates"]) <= observed or
+                    not column["notes"].keys() <= {str(year) for year in observed}):
+                raise ValueError(f"Invalid {field} in {area}")
+            counts[field] += len(observed)
+        dataset(area, raw)
+    if counts != expected:
+        raise ValueError("Energy observation counts disagree with the archive")
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|energy|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, energy, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -817,6 +862,9 @@ def release(root, version, source=None):
             raw = path.read_bytes()
             outline(path.stem, raw)
             dataset(path.stem, raw)
+    elif version.startswith("energy-"):
+        provider = "energy"
+        energy(source or folder, build, dataset)
     elif version.startswith("moon-impact-"):
         provider = "moon-impact"
         raw = ((source or folder) / "moon-impact.json").read_bytes()
