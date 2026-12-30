@@ -702,6 +702,25 @@ def energy(folder, build, dataset):
     counts = defaultdict(int)
     signed = {"electricityExports", "electricityLosses", "electricityOwnUse", "plantElectricity",
               "plantHeat", "chpElectricity", "chpHeat"}
+    # Denmark's audit covers the full national export. Only the listed transactions
+    # belong in the public file, with their individual counts and UN signs.
+    extra = {}
+    if "denmark" in info:
+        dk = info["denmark"]
+        extra = dk["counts"]
+        if (not extra or "208" not in info["files"] or set(extra) != set(dk["series"]) or
+                set(extra) & set(expected) or sum(extra.values()) > dk["observations"] or
+                not dk["url"].endswith("/208...HSO?startPeriod=1990") or
+                set(dk["sha256"]) != {"dk-audit.csv", "dk-audit.xml"} or
+                not all(re.fullmatch("[0-9a-f]{64}", pin) for pin in dk["sha256"].values())):
+            raise ValueError("Invalid Denmark energy audit metadata")
+        expected.update(extra)
+        signed.update({"exports", "marineBunkers", "aviationBunkers", "stockChanges",
+                       "statisticalDifference", "transfers", "transformation", "ownUse", "losses",
+                       "chpBalance", "chpPrimaryCoalPeat", "chpCoalPeatProducts", "chpPrimaryOil",
+                       "chpOilProducts", "chpGas", "chpBiofuelsWaste", "electricityToHeat",
+                       "electricityStatisticalDifference", "heatStatisticalDifference",
+                       "heatOwnUse", "heatLosses"})
     dataset("energy", audit)
     for area, pin in sorted(info["files"].items()):
         if not re.fullmatch(r"[0-9]{3}", area):
@@ -713,6 +732,8 @@ def energy(folder, build, dataset):
         if (country["area"] != area or "final" not in country["series"] or
                 any(country[key] != info[key] for key in header)):
             raise ValueError(f"Unexpected energy metadata for {area}")
+        if set(country["series"]) & set(extra) != (set(extra) if area == "208" else set()):
+            raise ValueError(f"Denmark transactions misplaced in {area}")
         for field, column in country["series"].items():
             values = column["tj"]
             observed = {first + i for i, value in enumerate(values) if value is not None}

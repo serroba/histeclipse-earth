@@ -58,3 +58,46 @@ class EnergyTest(unittest.TestCase):
         self.audit.write_text(json.dumps(info))
         with self.assertRaisesRegex(ValueError, "Invalid final"):
             release(self.root, self.version, self.stage)
+
+
+class DenmarkTest(EnergyTest):
+    version = "energy-1.1.0"
+    published = SITE / "releases" / version
+
+    def test_only_denmark_gains_series(self):
+        before = EnergyTest.published
+        audit = json.loads(self.audit.read_bytes())
+        old = json.loads((before / "energy.json").read_bytes())
+        self.assertEqual(set(old["files"]), set(audit["files"]))
+        for area, pin in old["files"].items():
+            if area != "208":
+                self.assertEqual(audit["files"][area], pin)
+        original = json.loads((before / "208.json").read_bytes())["series"]
+        current = json.loads((self.stage / "208.json").read_bytes())["series"]
+        self.assertEqual({k: current[k] for k in original}, original)
+        self.assertEqual(set(current) - set(original), set(audit["denmark"]["series"]))
+        self.assertEqual(len(audit["denmark"]["series"]), 31)
+        self.assertEqual(audit["denmark"]["observations"], 9944)
+        self.assertEqual(current["chpCoalPeatProducts"]["tj"].count(None), 33)
+
+    def test_danish_supply_and_uses_close_within_one_gigajoule(self):
+        columns = json.loads((self.stage / "208.json").read_bytes())["series"]
+        for i in range(35):
+            row = {name: round(1000 * col["tj"][i]) for name, col in columns.items()
+                   if col["tj"][i] is not None}
+            with self.subTest(year=1990 + i):
+                supply = (row["primaryProduction"] + row["imports"] + row["exports"] +
+                          row["marineBunkers"] + row["aviationBunkers"] + row["stockChanges"])
+                consumption = (row["supply"] - row["statisticalDifference"] + row["transfers"] +
+                               row["transformation"] + row["ownUse"] + row["losses"])
+                self.assertAlmostEqual(supply, row["supply"], delta=1)
+                self.assertAlmostEqual(consumption, row["consumption"], delta=1)
+                self.assertAlmostEqual(row["consumption"] - row["nonEnergyUse"],
+                                       row["final"], delta=1)
+
+    def test_reject_mismatched_transaction_count(self):
+        info = json.loads(self.audit.read_bytes())
+        info["denmark"]["counts"]["exports"] -= 1
+        self.audit.write_text(json.dumps(info))
+        with self.assertRaisesRegex(ValueError, "observation counts"):
+            release(self.root, self.version, self.stage)
