@@ -339,8 +339,8 @@ asks for its breakdown. Keep both the map and the country's history usable witho
    outside the public site. Preserve the original UNdata and United Nations Statistics
    Division credit under the [UNdata terms](https://data.un.org/Host.aspx?Content=UNdataUse)
    and [database notice](https://data.un.org/_Docs/Energy_Statistics_Database_notes_UNdata.pdf#page=4).
-2. Run `python3 -B scripts/enso.py --build energy-1.1.0 --from-data "$stage"` in this repository
-   to reproduce 1.1.0. Every revision needs a new version. The pipeline's manifest becomes
+2. Run `python3 -B scripts/enso.py --build energy-1.2.0 --from-data "$stage"` in this repository
+   to reproduce 1.2.0. Every revision needs a new version. The pipeline's manifest becomes
    `energy.json` with source checksums, observation counts and reconciliation results. The
    Earth manifest pins that file and all 218 area files individually.
 3. Verify Pages from the viewer origin before pinning. Compare the manifest, audit header
@@ -353,11 +353,18 @@ every value and flag against the CSV export. Electricity generation comes separa
 from the Energy Statistics Database. The signed plant entries measure transformation
 in the balance. Household use is part of the other sector. Never sum sector and carrier totals.
 
-[Release 1.1.0](docs/releases/energy-1.1.0/manifest.json) adds 31 signed supply and conversion
-series for Denmark (208). Keep the other 217 country files byte-identical to 1.0.0. The
+[Release 1.2.0](docs/releases/energy-1.2.0/manifest.json) extends the supply and conversion
+accounts to all reporting areas where measured. Each transaction in `energy.json` has
+its own global query, XML and CSV checksums and observation count under `inputs`.
+Compare every previously published series, including notes and estimates, with 1.1.0.
+Keep reported totals even when some components are missing or the figures differ.
+Never fill gaps with a zero or assign a residual to a fuel or sector.
+
+[Release 1.1.0](docs/releases/energy-1.1.0/manifest.json) added 31 signed supply and conversion
+series for Denmark (208). The other 217 country files match 1.0.0. The
 `denmark` entry in `energy.json` records the national query, source hashes, number
 of observations in the complete export and counts for each selected transaction.
-For each year, test supply against production, trade, international bunkers and stock
+For each Danish year, test supply against production, trade, international bunkers and stock
 changes. Subtract the statistical difference, add signed transfers, transformation,
 own use and losses, then subtract non-energy use to reach final energy. Allow for
 rounding to 0.001 TJ. Combined heat and power is part of total conversion. A missing

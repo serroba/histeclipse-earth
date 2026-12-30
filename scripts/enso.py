@@ -697,13 +697,27 @@ def energy(folder, build, dataset):
         raise ValueError("Unexpected energy metadata")
     header = ("schemaVersion", "sources", "credit", "licence", "changes", "accessed",
               "units", "sdmxTest", "first")
-    expected = {name: row["observations"] for name, row in info["inputs"].items()}
+    expected = {}
+    for name, row in info["inputs"].items():
+        if (not row["url"].startswith("https://data.un.org/WS/rest/data/UNSD,DF_UNData_EnergyBalance,") or
+                not all(re.fullmatch("[0-9a-f]{64}", row.get(key, ""))
+                        for key in ("csvSha256", "xmlSha256")) or
+                type(row["observations"]) is not int or row["observations"] <= 0):
+            raise ValueError(f"Invalid energy balance source for {name}")
+        expected[name] = row["observations"]
     expected.update(info["generation"]["observations"])
     counts = defaultdict(int)
-    signed = {"electricityExports", "electricityLosses", "electricityOwnUse", "plantElectricity",
-              "plantHeat", "chpElectricity", "chpHeat"}
-    # Denmark's audit covers the full national export. Only the listed transactions
-    # belong in the public file, with their individual counts and UN signs.
+    signed = {
+        "electricityExports", "electricityLosses", "electricityOwnUse", "plantElectricity",
+        "plantHeat", "chpElectricity", "chpHeat", "exports", "marineBunkers", "aviationBunkers",
+        "stockChanges", "statisticalDifference", "transfers", "transformation", "ownUse", "losses",
+        "chpBalance", "chpPrimaryCoalPeat", "chpCoalPeatProducts", "chpPrimaryOil", "chpOilProducts",
+        "chpGas", "chpBiofuelsWaste", "chpNuclear", "electricityToHeat",
+        "electricityStatisticalDifference", "heatStatisticalDifference", "heatExports",
+        "heatOwnUse", "heatLosses", "heatOnly",
+    }
+    # Release 1.1.0 used a national export. From 1.2.0 these transactions come
+    # from separate global inputs and each area can have a different subset.
     extra = {}
     if "denmark" in info:
         dk = info["denmark"]
@@ -715,12 +729,6 @@ def energy(folder, build, dataset):
                 not all(re.fullmatch("[0-9a-f]{64}", pin) for pin in dk["sha256"].values())):
             raise ValueError("Invalid Denmark energy audit metadata")
         expected.update(extra)
-        signed.update({"exports", "marineBunkers", "aviationBunkers", "stockChanges",
-                       "statisticalDifference", "transfers", "transformation", "ownUse", "losses",
-                       "chpBalance", "chpPrimaryCoalPeat", "chpCoalPeatProducts", "chpPrimaryOil",
-                       "chpOilProducts", "chpGas", "chpBiofuelsWaste", "electricityToHeat",
-                       "electricityStatisticalDifference", "heatStatisticalDifference",
-                       "heatOwnUse", "heatLosses"})
     dataset("energy", audit)
     for area, pin in sorted(info["files"].items()):
         if not re.fullmatch(r"[0-9]{3}", area):
