@@ -328,6 +328,56 @@ region. Only opening the close-up requests it. A thousand cold visits add about
    Elevation derivatives are CC BY-NC-SA 4.0. The Copernicus water mask retains its
    own terms and both notices on the landing page and in the header.
 
+## Annual energy per person
+
+[energy-rates-1.0.0](docs/releases/energy-rates-1.0.0/manifest.json) provides
+[annual energy and population](docs/releases/energy-rates-1.0.0/energy-rates.csv)
+for US primary consumption from 1949 and Swedish supply and final use from
+1970, through 2025. Offer the [source notes](docs/releases/energy-rates-1.0.0/sources.json)
+with the download. Retain the credits and all linked terms. Keep these national
+rates separate from the viewer’s UN balances.
+
+**Bearbetad statistik från Energimyndighetens webbplats.** We used the
+18 November 2026 Swedish revision and US Energy Information Administration
+Monthly Energy Review, December 2026. The US Census Bureau supplies the
+earlier resident counts. Later US and all Swedish counts use The World Bank:
+World Development Indicators, SP.POP.TOTL: UN Population Division, national
+statistical offices, Eurostat and UNSD. Keep the [World Bank terms](https://www.worldbank.org/ext/en/legal/terms-conditions/datasets)
+and [CC BY 4.0 licence](https://creativecommons.org/licenses/by/4.0/) with the data.
+
+### Rebuild energy rates 1.0.0
+
+Check all five input hashes in the notes. Keep the original population ZIP
+and PDFs in the archive. Select one population for each matching calendar year.
+
+1. In the US Census Bureau P-25 No. 465, PDF page 14, table 2, select the
+   second numeric column for 1949. This gives July 1 residents including
+   Alaska and Hawaii. Use the July 1 resident column of HS-1 for 1950–1979.
+   US coverage is the 50 states and DC even before statehood. Multiply
+   Census counts in thousands by 1,000. Do not include forces abroad.
+2. Use the 16 December 2026 World Bank SP.POP.TOTL release for USA from 1980
+   and SWE from 1970. US observations for 1960–1979 match the broader Census
+   population including forces abroad. Retain the 1997 WDI estimate despite
+   a 10,000 difference from rounded HS-1. Check the population digest against
+   the year, US_population and SE_population columns as a separate CSV.
+3. Take only primary_total from [US history](#us-energy-history) from 1949,
+   in quadrillion Btu. Multiply by 1,055,055.85262 to obtain TJ. Convert the
+   two [Swedish totals](#sweden-energy-balances) from TWh to TJ by multiplying
+   by 3,600. Flag international aviation as included through 1989 and excluded
+   from 1990 for both Swedish stages. Leave Swedish cells blank before 1970.
+4. Divide each unrounded TJ value times 10¹² by the product of the resident
+   count, number of calendar days and 86,400. Round TJ to three decimal
+   places and W/person to four. Use the published column order, ascending
+   years and ASCII with LF including the final newline.
+5. Check the CSV hash in the source notes. Put the CSV and notes together
+   in an empty staging directory. In a checkout containing the two previous
+   releases and without the new one, run
+
+```sh
+python3 -B scripts/enso.py --build energy-rates-1.0.0 --from-data "$STAGE"
+python3 -B -m unittest discover -s tests -v
+```
+
 ## Sweden energy balances
 
 [se-balances-1.0.0](docs/releases/se-balances-1.0.0/manifest.json) covers 56 annual
