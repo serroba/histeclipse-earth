@@ -1,6 +1,6 @@
 # Histeclipse Earth
 
-[Terrain, close-up ground, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, the ozone layer, forest loss, farmland, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
+[Energy balances, terrain, close-up ground, monthly ocean maps, gas flares, oil and gas wells, mined land, mines' outlines, dams, night lights, fertiliser, built-up land, groundwater, land water, ocean acidity, haze, the ozone layer, forest loss, farmland, heat and work and a simulated Moon-forming impact](https://serroba.github.io/histeclipse-earth/) for [Histeclipse](https://histeclipse.limits.world/). The viewer owns the UI. This repository publishes the derived data, credits and checks for [the storage epic](https://github.com/serroba/histeclipse/issues/1996).
 
 ## Before adding a dataset
 
@@ -327,3 +327,28 @@ region. Only opening the close-up requests it. A thousand cold visits add about
 3. Verify all three deployed files and CORS before the viewer pins the manifest.
    Elevation derivatives are CC BY-NC-SA 4.0. The Copernicus water mask retains its
    own terms and both notices on the landing page and in the header.
+
+## Energy balances
+
+[Energy metabolism](https://github.com/serroba/histeclipse/issues/2564) uses the viewer's
+annual totals and population. Load one reporting area from Earth only when the reader
+asks for its breakdown. Keep both the map and the country's history usable without Earth.
+
+1. In the viewer's `data-pipeline`, rebuild from the reviewed private archive with
+   `uv run histeclipse-pipeline energy-detail --out "$stage"`. Use a fresh absolute path
+   outside the public site. Preserve the original UNdata and United Nations Statistics
+   Division credit under the [UNdata terms](https://data.un.org/Host.aspx?Content=UNdataUse)
+   and [database notice](https://data.un.org/_Docs/Energy_Statistics_Database_notes_UNdata.pdf#page=4).
+2. Run `python3 -B scripts/enso.py --build energy-1.0.0 --from-data "$stage"` in this repository
+   for the first release. Every revision needs a new version. The pipeline's manifest becomes
+   `energy.json` with source checksums, observation counts and reconciliation results. The
+   Earth manifest pins that file and all 218 area files individually.
+3. Verify Pages from the viewer origin before pinning. Compare the manifest, audit header
+   and area bytes. Roll back with the previous viewer pin. Keep old releases available.
+
+Each area uses its three-digit UN reporting code. Annual `tj` entries begin at `first`.
+A missing series or null value means unavailable. The `estimates` and `notes` use calendar
+year labels. Energy Balances XML was marked as a test message, so the pipeline checks
+every value and flag against the CSV export. Electricity generation comes separately
+from the Energy Statistics Database. The signed plant entries measure transformation
+in the balance. Household use is part of the other sector. Never sum sector and carrier totals.
