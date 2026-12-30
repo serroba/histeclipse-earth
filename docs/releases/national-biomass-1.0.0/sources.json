@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    "unEnergyBalances"
+  ],
+  "credit": "UNdata, United Nations Statistics Division (UNSD), Energy Statistics Database 1.2 and Energy Balances 1.0",
+  "accessed": "2026-12-30",
+  "licence": "Redistribution requires attribution. Cite UNdata and the United Nations Statistics Division. Histeclipse selected, matched and converted the records. The United Nations does not warrant accuracy or completeness. See both terms for disclaimers and limitations of liability.",
+  "terms": [
+    "https://data.un.org/Host.aspx?Content=UNdataUse",
+    "https://data.un.org/_Docs/Energy_Statistics_Database_notes_UNdata.pdf#page=4"
+  ],
+  "first": 1990,
+  "last": 2024,
+  "units": "TJ",
+  "sha256": "5457350de885ede10f6a5ad3800619d31d97f512aa0a355fabe72b6deeb8de63",
+  "sdmxTest": true,
+  "inputs": {
+    "commodities": {
+      "url": "https://data.un.org/WS/rest/data/UNSD,DF_UNDATA_ENERGY,1.2/A..5110+5120+5130+5140+5150+5160.01+085CH+12+1231?startPeriod=1990&endPeriod=2024",
+      "csvSha256": "5e232b045b2f6fb746dee447da887e5a5c989633b54af9061f81ad19ca44e2f2",
+      "xmlSha256": "2eb62c614cb63e3da160fca2e76457ff6920dfea768fec4bef59463ccec55484",
+      "observations": 56072
+    },
+    "panel": {
+      "url": "https://data.un.org/WS/rest/data/UNSD,DF_UNData_EnergyBalance,1.0/.B09_TE.B25_FEC.HSO?startPeriod=1990",
+      "csvSha256": "f5e99c4a03c0e35199dd02fad30ef79a59761e6c8310b89c89f0f58e1941e48e",
+      "observations": 7367
+    },
+    "labels": {
+      "url": "https://data.un.org/WS/rest/dataflow/UNSD/DF_UNDATA_ENERGY/latest?references=all",
+      "xmlSha256": "0d7766e1661860bb2329507cc334c7ad63d94ae53268b0a4a37cb7a551091a30"
+    }
+  },
+  "coverage": {
+    "areas": 212,
+    "areaYears": 6993,
+    "observations": 54292,
+    "A": 30122,
+    "E": 24170,
+    "zeros": 469,
+    "missingPairs": 113540,
+    "excludedObservations": 1780,
+    "excludedAreaYears": 348
+  },
+  "products": {
+    "5110": "Fuelwood",
+    "5120": "Bagasse",
+    "5130": "Animal waste",
+    "5140": "Black liquor",
+    "5150": "Other Vegetal Material and Residues",
+    "5160": "Charcoal"
+  },
+  "flows": {
+    "01": "Production",
+    "085CH": "Transformation in charcoal plants",
+    "12": "Final energy consumption",
+    "1231": "Consumption by households"
+  },
+  "status": {
+    "A": "Normal value. This can include indirect observations.",
+    "E": "Estimated value."
+  },
+  "columns": "UTF-8 CSV. Keep area as a three-character UNdata REF_AREA string with leading zeros. Name comes from CL_AREA_NRG. Year is the annual TIME_PERIOD label. Each product_flow_tj column has a corresponding product_flow_status column. An empty pair means no observation. Explicit zeros keep their flags.",
+  "changes": "Selected six commodities and four transactions. Kept only exact reporting area and year matches to a total final energy observation (B09_TE, B25_FEC, HSO) in the 218-area balance panel. Sorted by code and year and pivoted to one row per match. Removed insignificant decimal zeros. No imputation, geographic reassignment or adjustment of existing totals.",
+  "conversion": "Multiply OBS_VALUE by its row-specific CONVERSION_FACTOR. Fuelwood uses thousands of cubic metres times GJ per cubic metre. Bagasse and charcoal use thousands of tonnes times GJ per tonne. The thousands cancel the GJ to TJ conversion. Other values are already TJ with factor one. Digits reflect the conversion, not measurement precision.",
+  "checks": "The XML envelope reports Test=true. For all 56,072 commodity observations the CSV and XML agree on key, value, unit, multiplier, factor and flag. Both formats come from one endpoint. This checks transcription only. Treat this as provisional evidence. Historical values may change.",
+  "limits": [
+    "These are reporting areas, which may include territories. Names and codes do not establish common boundaries or identical financial years. Consult the UN database notes for breaks. Coverage varies across years.",
+    "Production, charcoal plant inputs and final use overlap. The 085CH column shows positive input magnitudes or explicit zeros. Charcoal is a secondary product that can have several feedstocks. These records cannot establish kiln efficiency.",
+    "Household use is part of final use. Bagasse and black liquor have no household observations here. Absence does not establish zero use. Do not add these records to national balances, electricity or heat output, or global totals.",
+    "Fuelwood may include processed fuels. Animal waste is broader than dung and can include meat and fish residues. Other vegetal fuels extend beyond crop residues. Neither household use nor the fuel label identifies traditional biomass use.",
+    "Remaining differences against aggregate biofuels and waste cannot be assigned to missing fuels."
+  ],
+  "definitions": "https://unstats.un.org/unsd/energy/ires/IRES-web.pdf#page=49"
+}

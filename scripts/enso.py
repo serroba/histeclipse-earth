@@ -923,10 +923,73 @@ def energy_rates(folder, dataset):
     dataset("sources", notes)
 
 
+def national_biomass(folder, dataset):
+    """Check individual fuel observations against the published reporting panel."""
+    raw = (folder / "biomass.csv").read_bytes()
+    notes = (folder / "sources.json").read_bytes()
+    meta = json.loads(notes)
+    products = ("5110", "5120", "5130", "5140", "5150", "5160")
+    flows = ("01", "085CH", "12", "1231")
+    panel = SITE / "releases" / "energy-1.2.0"
+    reference = json.loads((panel / "energy.json").read_bytes())
+    inputs = meta["inputs"]
+    if (meta["schemaVersion"] != 1 or meta["sha256"] != digest(raw)
+            or meta["sources"] != ["unEnergyBalances"]
+            or not all(label in meta["credit"] for label in ("UNdata", "United Nations Statistics Division"))
+            or meta["terms"] != ["https://data.un.org/Host.aspx?Content=UNdataUse",
+                                  "https://data.un.org/_Docs/Energy_Statistics_Database_notes_UNdata.pdf#page=4"]
+            or not all(meta[k] for k in ("licence", "changes", "conversion", "columns", "limits", "accessed"))
+            or meta["sdmxTest"] is not True or "Test=true" not in meta["checks"]
+            or (meta["first"], meta["last"], meta["units"]) != (1990, 2024, "TJ")
+            or set(meta["products"]) != set(products) or set(meta["flows"]) != set(flows)
+            or set(meta["status"]) != {"A", "E"}
+            or inputs["panel"]["csvSha256"] != reference["inputs"]["final"]["csvSha256"]
+            or inputs["panel"]["observations"] != 7367 or inputs["commodities"]["observations"] != 56072
+            or any(not re.fullmatch("[0-9a-f]{64}", inputs[k][h]) for k, h in (
+                ("commodities", "csvSha256"), ("commodities", "xmlSha256"), ("labels", "xmlSha256")))):
+        raise ValueError("Invalid biomass provenance or checksum")
+
+    rows = csv.reader(raw.decode().splitlines(), strict=True)
+    fields = [f"{p}_{f}_{s}" for p in products for f in flows for s in ("tj", "status")]
+    if next(rows, None) != ["area", "name", "year", *fields]:
+        raise ValueError("Invalid biomass columns")
+    previous = ("", "")
+    names = {}
+    flags = defaultdict(int)
+    size = zeros = 0
+    for row in rows:
+        if len(row) != 3 + len(fields) or not any(row[3:]):
+            raise ValueError("Invalid biomass row")
+        area, name, year = row[:3]
+        if (area not in reference["files"] or not name or names.setdefault(area, name) != name
+                or (area, year) <= previous or not re.fullmatch(r"199[0-9]|20[01][0-9]|202[0-4]", year)):
+            raise ValueError("Invalid or duplicate biomass reporting area and year")
+        if previous[0] != area:
+            annual = json.loads((panel / f"{area}.json").read_bytes())
+            final = annual["series"]["final"]["tj"]
+        if final[int(year) - annual["first"]] is None:
+            raise ValueError("Missing balance panel year")
+        previous = area, year
+        size += 1
+        for value, flag in zip(row[3::2], row[4::2]):
+            if value or flag:
+                if flag not in ("A", "E") or not re.fullmatch(r"(0|[1-9][0-9]*)(\.[0-9]*[1-9])?", value):
+                    raise ValueError("Invalid biomass value or status")
+                zeros += value == "0"
+            flags[flag] += 1
+    if (meta["coverage"] != dict(areas=len(names), areaYears=size, observations=flags["A"] + flags["E"],
+                                A=flags["A"], E=flags["E"], zeros=zeros, missingPairs=flags[""],
+                                excludedObservations=1780, excludedAreaYears=348)
+            or (len(names), size, flags["A"], flags["E"], zeros) != (212, 6993, 30122, 24170, 469)):
+        raise ValueError("Unexpected biomass coverage")
+    dataset("biomass", raw, ".csv")
+    dataset("sources", notes)
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|energy|energy-rates|us-history|se-balances|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, energy, energy-rates, us-history, se-balances, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|energy|energy-rates|national-biomass|us-history|se-balances|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, energy, energy-rates, national-biomass, us-history, se-balances, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -1063,6 +1126,9 @@ def release(root, version, source=None):
     elif version.startswith("us-history-"):
         provider = "us-history"
         us_history(source or folder, dataset)
+    elif version.startswith("national-biomass-"):
+        provider = "national-biomass"
+        national_biomass(source or folder, dataset)
     elif version.startswith("energy-rates-"):
         provider = "energy-rates"
         energy_rates(source or folder, dataset)
