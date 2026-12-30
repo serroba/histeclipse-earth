@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    "eiaUsHistory",
+    "oconnorCleveland2014",
+    "unEnergyBalances"
+  ],
+  "accessed": "2026-12-30",
+  "credits": [
+    {
+      "credit": "U.S. Energy Information Administration (EIA), U.S. Primary Energy Consumption 1635–1945, October 2026, and Monthly Energy Review, December 2026, Tables 1.3, 1.4c and 10.1. Public domain US government data.",
+      "terms": "https://www.eia.gov/about/copyrights_reuse.php",
+      "changes": "Selected 42 historical points and 77 annual totals (YYYY13). Divided Table 10.1 by 1,000. Standardised the missing and trace codes."
+    },
+    {
+      "credit": "© Peter A. O’Connor and Cutler J. Cleveland (2014), U.S. Energy Transitions 1780–2010, Tables 1, 2 and 4. CC BY 4.0.",
+      "url": "https://doi.org/10.3390/en7127955",
+      "terms": "https://creativecommons.org/licenses/by/4.0/",
+      "changes": "Selected the authors’ reconstructed energy input columns at ten-year intervals from 1800 to 2010. Removed thousands separators and aligned by year."
+    },
+    {
+      "credit": "UNdata, United Nations Statistics Division, Energy Balances 1.0. Reporting area 840.",
+      "terms": "https://data.un.org/Host.aspx?Content=UNdataUse",
+      "changes": "Selected total supply and final energy consumption from 1990 through 2024. Rounded to 0.001 TJ. All 70 observations have ESTIMATE=N and empty footnotes."
+    }
+  ],
+  "units": "EIA columns coal through primary_total are quadrillion Btu. Multiply by 1055055.85262 to obtain TJ. Study inputs are PJ (1000 TJ). UN values are TJ. All are aggregate energy amounts per year.",
+  "period": "For EIA only, wood_decade is the annual average assigned to the fifth year of the decade. Annual denotes a single reported year, including the five-year sample from 1850 to 1945. Empty period means no EIA row.",
+  "codes": {
+    "": "outside coverage",
+    "NA": "unavailable",
+    "n/a": "inapplicable",
+    "<0.0005": "less than 0.0005 quadrillion Btu",
+    "0": "reported zero"
+  },
+  "scope": [
+    "Keep early estimates unmapped. The earliest wood coverage excludes Georgia. Wood reaches the contiguous states and DC by 1810. The fuelwood source changes in 1850. Boundaries differ across fuels.",
+    "Modern EIA covers the 50 states and DC. UN oil statistics and coal trade also cover Puerto Rico, Guam and the US Virgin Islands. EIA uses gross heat content and UN balances use net heat content. Supply and primary consumption can differ.",
+    "The 1800 study inputs include sailing and milling. They do not establish a national total. EIA has wood averages at 1795 and 1805. No interpolations or per-person denominators are supplied."
+  ],
+  "accounting": [
+    "Keep study inputs, EIA primary consumption, UN supply and UN final energy separate. Avoid adding totals to components. Signed net imports enter with their reported signs.",
+    "Fuelwood contributes to early primary totals. From 1949 wood and derived fuels, waste and biofuels are already in biomass, renewable energy and the primary total. Avoid counting charcoal alongside its wood input.",
+    "Human food, animal feed and mechanical work are different accounting stages. No labour totals can be established here."
+  ],
+  "inputs": [
+    {
+      "source": "eia-history.pdf",
+      "url": "https://www.eia.gov/energyexplained/us-energy-facts/images/U.S._Primary_Energy_Consumption_1635-1945.pdf",
+      "sha256": "dddc9050c5f8aa22fbf7097c042338f1345141109e1724a44494c9c2b7d8fc82"
+    },
+    {
+      "source": "eia-net-imports.csv",
+      "url": "https://www.eia.gov/totalenergy/data/browser/csv.php?tbl=T01.04C",
+      "sha256": "ec2b2445ff806fb744b1ee888d488bfd7fd4866922d8b726b731a5d56bb07845"
+    },
+    {
+      "source": "eia-primary.csv",
+      "url": "https://www.eia.gov/totalenergy/data/browser/csv.php?tbl=T01.03",
+      "sha256": "0ad7cec40df9b4f929d47dc33652e7dcc1fa1e8d856e71f4ef1fb69979a2e45c"
+    },
+    {
+      "source": "eia-renewables.csv",
+      "url": "https://www.eia.gov/totalenergy/data/browser/csv.php?tbl=T10.01",
+      "sha256": "98772fb019314eec361eb42c0a0935047325531db1ec70f300621981852c8f48"
+    },
+    {
+      "source": "oconnor-2014.pdf",
+      "url": "https://mdpi-res.com/d_attachment/energies/energies-07-07955/article_deploy/energies-07-07955.pdf",
+      "sha256": "b5406d06a06f51853a1ba4d59c747cc3146f8c60bdaf7107b61a588064108d38"
+    },
+    {
+      "source": "supply.csv",
+      "url": "https://data.un.org/WS/rest/data/UNSD,DF_UNData_EnergyBalance,1.0/.B09_TE.B07_GA.HSO?startPeriod=1990",
+      "sha256": "ce319c243ec4d22e683af45f71bc1014121b65822f2753e0587a4b8b30c71eba"
+    },
+    {
+      "source": "final.csv",
+      "url": "https://data.un.org/WS/rest/data/UNSD,DF_UNData_EnergyBalance,1.0/.B09_TE.B25_FEC.HSO?startPeriod=1990",
+      "sha256": "f5e99c4a03c0e35199dd02fad30ef79a59761e6c8310b89c89f0f58e1941e48e"
+    }
+  ],
+  "sha256": "0ab275c5c514aac229d00635ecf465d7c4ca6ba46b9fc3fd5fbfae50cb47e4fa"
+}

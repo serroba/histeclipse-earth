@@ -757,10 +757,62 @@ def energy(folder, build, dataset):
         raise ValueError("Energy observation counts disagree with the archive")
 
 
+def us_history(folder, dataset):
+    """Keep national totals, reconstructed inputs and UN balances separate."""
+    notes = (folder / "sources.json").read_bytes()
+    meta = json.loads(notes)
+    raw = (folder / "us-history.csv").read_bytes()
+    if (meta["schemaVersion"] != 1 or meta["sha256"] != digest(raw)
+            or meta["sources"] != ["eiaUsHistory", "oconnorCleveland2014", "unEnergyBalances"]
+            or set(meta["codes"]) != {"", "NA", "n/a", "<0.0005", "0"}
+            or len(meta["credits"]) != 3
+            or any(not all(row.get(k) for k in ("credit", "terms", "changes")) for row in meta["credits"])
+            or meta["credits"][1]["terms"] != "https://creativecommons.org/licenses/by/4.0/"
+            or len(meta["inputs"]) != 7 or any(not re.fullmatch("[0-9a-f]{64}", row["sha256"])
+                                             for row in meta["inputs"])):
+        raise ValueError("Invalid US history provenance or checksum")
+    header = ("year period coal gas petroleum coke_net_imports fossil nuclear hydro geothermal solar "
+              "wind fuelwood wood_and_derivatives waste biofuels biomass renewable electricity_net_imports "
+              "primary_total study_wind_PJ study_water_PJ study_coal_PJ un_supply_TJ un_final_TJ").split()
+    rows = raw.decode("ascii").splitlines()
+    wood = set(range(1635, 1846, 10))
+    annual = set(range(1850, 1946, 5)) | set(range(1949, 2026))
+    study = set(range(1800, 2011, 10))
+    years = sorted(wood | annual | study)
+    if not rows or rows[0] != ",".join(header) or len(rows) != len(years) + 1:
+        raise ValueError("Unexpected US history columns or coverage")
+    for year, line in zip(years, rows[1:]):
+        cells = line.split(",")
+        period = "wood_decade" if year in wood else "annual" if year in annual else ""
+        if len(cells) != len(header) or cells[:2] != [str(year), period]:
+            raise ValueError(f"Unexpected US history period for {year}")
+        for name, cell in zip(header[2:], cells[2:]):
+            if name.startswith("study_"):
+                covered = year in study
+            elif name.startswith("un_"):
+                covered = 1990 <= year <= 2024
+            elif name in ("coal", "gas", "petroleum", "fossil", "hydro", "renewable",
+                          "electricity_net_imports", "primary_total"):
+                covered = bool(period)
+            elif name == "fuelwood":
+                covered = bool(period) and year <= 1945
+            else:
+                covered = year >= 1949
+            if not covered and not cell:
+                continue
+            if covered and not name.startswith(("un_", "study_")) and cell in ("NA", "n/a", "<0.0005"):
+                continue
+            sign = "-?" if name.endswith("_net_imports") else ""
+            if not covered or not re.fullmatch(sign + r"\d+(?:\.\d+)?", cell):
+                raise ValueError(f"Invalid {name} in {year}")
+    dataset("us-history", raw, ".csv")
+    dataset("sources", notes)
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|energy|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, energy, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|energy|us-history|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, energy, us-history, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -770,8 +822,8 @@ def release(root, version, source=None):
     objects = set()
     binaries = {}
 
-    def dataset(name, data):
-        filename = name + ".json"
+    def dataset(name, data, extension=".json"):
+        filename = name + extension
         put(folder / filename, data, build)
         entries.append(dict(id=name, file=filename, bytes=len(data), sha256=digest(data)))
 
@@ -891,6 +943,9 @@ def release(root, version, source=None):
             raw = path.read_bytes()
             outline(path.stem, raw)
             dataset(path.stem, raw)
+    elif version.startswith("us-history-"):
+        provider = "us-history"
+        us_history(source or folder, dataset)
     elif version.startswith("energy-"):
         provider = "energy"
         energy(source or folder, build, dataset)

@@ -328,6 +328,59 @@ region. Only opening the close-up requests it. A thousand cold visits add about
    Elevation derivatives are CC BY-NC-SA 4.0. The Copernicus water mask retains its
    own terms and both notices on the landing page and in the header.
 
+## US energy history
+
+[us-history-1.0.0](docs/releases/us-history-1.0.0/manifest.json) supplies an optional
+[CSV](docs/releases/us-history-1.0.0/us-history.csv) and
+[source notes](docs/releases/us-history-1.0.0/sources.json). Retain the credits, rights,
+units and missing-value codes when sharing the file. Early estimates cover different
+territories by fuel. Leave them off modern borders. Keep annual balances available
+when the download fails.
+
+### Rebuild the pilot
+
+Use the seven archived inputs identified by SHA-256 in the source notes. Requests
+to UNdata use `Accept: text/csv`. Later revisions may change the data. Always
+issue a new release for changed bytes. The CSV uses the published header order,
+ASCII, LF line endings including the final line, and years sorted numerically.
+Join by year with blank cells outside each series. Never interpolate.
+
+1. In the EIA October 2026 historical table, transcribe all nine columns in order
+   into coal, gas, petroleum, fossil, hydro, fuelwood, renewable, electricity_net_imports
+   and primary_total. Keep printed precision and NA. Replace the double dash
+   with `n/a` and (s) with `<0.0005`. Strip the 1945 footnote marker.
+   Use `wood_decade` for 1635–1845 and `annual` for 1850–1945. Before 1850 EIA
+   uses 20 million Btu per cord. Wood coverage starts in twelve colonies plus
+   Maine, Vermont and the DC area. Historical coal reflects production plus
+   imports less exports, without a bilateral allocation.
+2. Select annual (YYYY13) observations in 1949–2025 from the December 2026
+   EIA Monthly Energy Review. Assign `annual` and keep the decimal values
+   in quadrillion Btu, stripping fractional trailing zeros. Write NA for
+   unavailable values. Table 1.3 series CLTCBUS, NNTCBUS, PMTCBUS, FFTCBUS,
+   NUETBUS, HVTCBUS, GETCBUS, SOTCBUS, WYTCBUS, BMTCBUS, RETCBUS and TETCBUS
+   give coal, gas, petroleum, fossil, nuclear, hydro, geothermal, solar, wind,
+   biomass, renewable and primary_total respectively. Table 1.4c CCNIBUS and
+   ELNIBUS give signed net coke and electricity imports. Divide Table 10.1
+   WDTCBUS, WSTCBUS and BFTCBUS by 1,000 for wood and derivatives, waste and
+   biofuels. Check BMTCBUS against Table 1.3. Fuelwood alone ends in 1945.
+3. Read the last column of O’Connor and Cleveland (2014) Tables 1, 2 and 4
+   for 1800–2010 every ten years. Keep their PJ precision and remove thousands
+   separators. These inputs overlap EIA and include sailing and mills.
+   Leave the EIA period blank where only the study supplies data.
+4. For UN area 840 take B09_TE transactions B07_GA and B25_FEC, 1990–2024,
+   unit HSO and multiplier 0. All observations must be unflagged with empty
+   notes for this version. Round to three decimal places in TJ. Compare EIA
+   primary consumption with supply using the supply denominator. In 2024
+   EIA is 8.487% higher. Final energy measures a different stage.
+5. Check the 124 rows against the CSV hash in the notes and place the CSV and
+   unchanged notes in an empty staging directory. To rebuild in a fresh checkout
+   without that version, run the following from the repository root.
+
+```sh
+python3 -B scripts/enso.py --build us-history-1.0.0 --from-data "$STAGE"
+python3 -B -m unittest discover -s tests -v
+```
+
 ## Energy balances
 
 [Energy metabolism](https://github.com/serroba/histeclipse/issues/2564) uses the viewer's
