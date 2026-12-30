@@ -809,10 +809,59 @@ def us_history(folder, dataset):
     dataset("sources", notes)
 
 
+def sweden_balances(folder, dataset):
+    """Validate the two stages independently, retaining the Swedish disclosure codes."""
+    raw = (folder / "se-balances.csv").read_bytes()
+    notes = (folder / "sources.json").read_bytes()
+    meta = json.loads(notes)
+    if (meta["schemaVersion"] != 1 or meta["sha256"] != digest(raw)
+            or meta["sources"] != ["energimyndighetenBalances", "unEnergyBalances"]
+            or [item["credit"] for item in meta["credits"]] != [
+                "Bearbetad statistik från Energimyndighetens webbplats.",
+                "UNdata, United Nations Statistics Division, Energy Balances 1.0."]
+            or not all(item["terms"] and item["changes"] for item in meta["credits"])
+            or not meta["supplyNotes"] or not meta["finalNotes"] or not meta["accounting"]
+            or set(meta["codes"]) != {"", "..", "0.000"}
+            or [item["id"] for item in meta["inputs"]] != ["EN0202_1", "EN0202_8", "B07_GA", "B25_FEC"]
+            or any(not re.fullmatch("[0-9a-f]{64}", item["sha256"]) for item in meta["inputs"])):
+        raise ValueError("Invalid Swedish balance provenance or checksum")
+
+    header = ("year supply_biofuels_TWh supply_coal_coke_TWh supply_oil_TWh supply_gas_TWh "
+              "supply_other_TWh supply_nuclear_fuel_TWh supply_primary_heat_TWh supply_hydro_TWh "
+              "supply_wind_TWh supply_solar_TWh electricity_net_imports_TWh supply_TWh "
+              "final_biofuels_TWh final_coal_coke_TWh final_oil_TWh final_gas_TWh final_other_TWh "
+              "final_district_heat_TWh final_electricity_TWh final_TWh un_supply_TJ un_final_TJ").split()
+    lines = raw.decode("ascii").splitlines()
+    if len(lines) != 57 or lines[0].split(",") != header:
+        raise ValueError("Unexpected Swedish balance columns or coverage")
+    for year, line in enumerate(lines[1:], start=1970):
+        row = line.split(",")
+        if len(row) != len(header) or row[0] != str(year):
+            raise ValueError(f"Invalid Swedish balance year {year}")
+        for name, cell in zip(header[1:], row[1:]):
+            if name.startswith("un_") and not 1990 <= year <= 2024:
+                valid = cell == ""
+            elif ((name == "supply_solar_TWh" and year <= 2010)
+                  or (name == "final_other_TWh" and year <= 1982)):
+                valid = cell == ".."
+            else:
+                sign = "-?" if name == "electricity_net_imports_TWh" else ""
+                valid = re.fullmatch(sign + r"\d+\.\d{3}", cell)
+            if not valid:
+                raise ValueError(f"Invalid {name} in {year}")
+        # Integer GWh avoid rounding errors. Allow half a unit per reported part and total.
+        for stage in (row[1:13], row[13:21]):
+            *parts, total = [int(value.replace(".", "")) for value in stage if value != ".."]
+            if 2 * abs(sum(parts) - total) > len(parts) + 1:
+                raise ValueError(f"Swedish balance does not reconcile in {year}")
+    dataset("se-balances", raw, ".csv")
+    dataset("sources", notes)
+
+
 def release(root, version, source=None):
     """A correction gets a new manifest. Every PNG is stored once across all versions."""
-    if not re.fullmatch(r"(?:(?:currents|relief|energy|us-history|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
-        raise ValueError("Expected a numeric, currents, relief, energy, us-history, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
+    if not re.fullmatch(r"(?:(?:currents|relief|energy|us-history|se-balances|mekong|ground|flares|wells|mines|mine-outlines|dams|night-lights|fertiliser|built-up|groundwater|land-water|ocean-acidity|haze|ozone|forest-loss|farmland|heat-work|moon-impact)-)?\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric, currents, relief, energy, us-history, se-balances, mekong, ground, flares, wells, mines, mine-outlines, dams, night-lights, fertiliser, built-up, groundwater, land-water, ocean-acidity, haze, ozone, forest-loss, farmland, heat-work or moon-impact release")
     currents = version.startswith("currents-")
     folder = root / version
     build = source is not None
@@ -943,6 +992,9 @@ def release(root, version, source=None):
             raw = path.read_bytes()
             outline(path.stem, raw)
             dataset(path.stem, raw)
+    elif version.startswith("se-balances-"):
+        provider = "se-balances"
+        sweden_balances(source or folder, dataset)
     elif version.startswith("us-history-"):
         provider = "us-history"
         us_history(source or folder, dataset)

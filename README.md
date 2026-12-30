@@ -328,6 +328,57 @@ region. Only opening the close-up requests it. A thousand cold visits add about
    Elevation derivatives are CC BY-NC-SA 4.0. The Copernicus water mask retains its
    own terms and both notices on the landing page and in the header.
 
+## Sweden energy balances
+
+[se-balances-1.0.0](docs/releases/se-balances-1.0.0/manifest.json) covers 56 annual
+balances from 1970 through 2025. Offer the [CSV](docs/releases/se-balances-1.0.0/se-balances.csv)
+on demand with its [source notes](docs/releases/se-balances-1.0.0/sources.json).
+Normal startup and fallback use the viewer’s existing energy series.
+
+**Bearbetad statistik från Energimyndighetens webbplats.** Histeclipse aligns the
+Swedish annual tables, translates categories and notes and displays TWh to three
+decimal places. Preserve this wording for processed statistics under the
+[agency terms](https://www.energimyndigheten.se/statistik/statistik/anvandarvillkor/).
+Credit [UNdata, United Nations Statistics Division](https://data.un.org/Host.aspx?Content=UNdataUse),
+Energy Balances 1.0, accessed 30 December 2026, for the two comparison columns.
+
+### Rebuild Sweden 1.0.0
+
+Use the four inputs identified by SHA-256 and URL in the source notes. Retain
+raw responses in the private archive. Changes need a new release.
+
+1. Use the 18 November 2026 revision of the [annual tables](https://www.energimyndigheten.se/statistik/officiell-energistatistik/energibalanser/arlig-energibalans/).
+   For each PxWeb API endpoint in the notes, GET the metadata and POST a JSON
+   request. In `query` use one item per variable in metadata order, with the
+   original `code` and a `selection` containing `filter` set to `item` and all
+   variable `values`. Set `response.format` to `json-stat2`.
+2. Take the reported values in year and carrier order. Keep the 12 supply
+   fields from EN0202_1, including signed electricity imports less exports,
+   and the 8 final fields from EN0202_8. Retain both published totals. Write
+   the 41 missing solar entries and 13 missing final other-fuel entries as
+   `..`. Keep reported zeros. Preserve both mandatory category notes and
+   the notice of the gas revision in the translated notes. In particular,
+   wind was grouped with hydro and international aviation with oil through 1989.
+3. Request the UN inputs with `Accept: text/csv`. Take area 752, commodity
+   B09_TE, transactions B07_GA and B25_FEC, unit HSO and multiplier 0. The
+   70 records for 1990–2024 have ESTIMATE=N and empty footnotes. Leave other
+   years blank in the UN columns. Keep TJ. For comparisons multiply Swedish
+   TWh by 3,600 and use the matched UN stage as denominator.
+4. Use the published header, ASCII with LF including a final newline, years
+   in ascending order and three decimal places for numeric energy values.
+   Verify the CSV digest against the notes and put both files in an empty
+   staging directory. In a checkout without this release, run
+
+```sh
+python3 -B scripts/enso.py --build se-balances-1.0.0 --from-data "$STAGE"
+python3 -B -m unittest discover -s tests -v
+```
+
+The offline checks verify the date range, missing codes, signed trade and each
+stage’s sum of available carriers. They allow half the last displayed unit
+per reported component and total. Differences between the national and UN
+series remain visible.
+
 ## US energy history
 
 [us-history-1.0.0](docs/releases/us-history-1.0.0/manifest.json) supplies an optional
