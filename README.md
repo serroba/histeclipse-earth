@@ -328,6 +328,41 @@ region. Only opening the close-up requests it. A thousand cold visits add about
    Elevation derivatives are CC BY-NC-SA 4.0. The Copernicus water mask retains its
    own terms and both notices on the landing page and in the header.
 
+## National biomass
+
+Offer the [CSV](docs/releases/national-biomass-1.0.0/biomass.csv) with its
+[column guide and credits](docs/releases/national-biomass-1.0.0/sources.json)
+on request. The [manifest](docs/releases/national-biomass-1.0.0/manifest.json)
+covers both files. Cite [UNdata](https://data.un.org/Host.aspx?Content=UNdataUse)
+and the [United Nations Statistics Division](https://data.un.org/_Docs/Energy_Statistics_Database_notes_UNdata.pdf#page=4).
+The Energy Statistics Database XML carries `Test=true`. Its 56,072 observations
+match the CSV from the same service. This checks transcription only.
+
+The download covers 6,993 area-years in 212 reporting areas from 1990 to 2024.
+It keeps 54,292 observations, including 24,170 estimates and 469 explicit zeros.
+Blank pairs mark gaps. The balance panel has 7,367 area-years in 218 areas.
+A common year label does not guarantee a common fiscal period or territory.
+
+Read each stage separately. Household consumption is part of final use.
+Charcoal production can use several feedstocks. Fuelwood sent to charcoal
+plants appears as positive quantities or explicit zeros. Do not use these
+figures to infer kiln efficiency, assign traditional use or increase national
+or global totals.
+
+For a new version, verify all input hashes in the notes against the private
+archive. Compare annual CSV and XML keys, flags, units, multipliers, quantities
+and factors. Keep exact area and year matches to the final energy panel from
+`energy-1.2.0`. Keep area codes as three characters and use the commodity
+database labels. Apply each row’s factor once to obtain TJ. Write the six
+products in code order and the flows in order 01, 085CH, 12, 1231. Preserve a
+value and status pair per flow. Sort by area and year, retain all decimal
+digits except trailing fractional zeros and leave missing pairs empty.
+Recheck the counts and source notes before packaging in a fresh directory.
+
+```sh
+python3 -B scripts/enso.py --build national-biomass-1.0.0 --from-data "$STAGE"
+```
+
 ## Annual energy per person
 
 [energy-rates-1.0.0](docs/releases/energy-rates-1.0.0/manifest.json) provides

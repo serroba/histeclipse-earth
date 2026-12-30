@@ -1,0 +1,1 @@
+{"datasets":[{"bytes":1035696,"file":"biomass.csv","id":"biomass","sha256":"5457350de885ede10f6a5ad3800619d31d97f512aa0a355fabe72b6deeb8de63"},{"bytes":4871,"file":"sources.json","id":"sources","sha256":"1cc726a63ba5d6e5d5b1e18543c4dcfb0fe7e33805d682f1fb0c4ebf27a902e6"}],"release":"national-biomass-1.0.0","schemaVersion":1,"source":"national-biomass"}
