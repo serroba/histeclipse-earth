@@ -101,3 +101,52 @@ class DenmarkTest(EnergyTest):
         self.audit.write_text(json.dumps(info))
         with self.assertRaisesRegex(ValueError, "observation counts"):
             release(self.root, self.version, self.stage)
+
+
+class GlobalSupplyTest(EnergyTest):
+    version = "energy-1.2.0"
+    published = SITE / "releases" / version
+
+    def test_existing_observations_notes_and_estimates_survive(self):
+        prior = DenmarkTest.published
+        old = json.loads((prior / "energy.json").read_bytes())
+        current = json.loads(self.audit.read_bytes())
+        self.assertEqual(set(old["files"]), set(current["files"]))
+        self.assertEqual(old["generation"], current["generation"])
+        self.assertNotIn("denmark", current)
+        self.assertEqual(len(current["inputs"]), 54)
+        for field, key in old["denmark"]["series"].items():
+            self.assertTrue(current["inputs"][field]["url"].endswith(key + "?startPeriod=1990"))
+        for area in old["files"]:
+            with self.subTest(area=area):
+                before = json.loads((prior / f"{area}.json").read_bytes())["series"]
+                after = json.loads((self.stage / f"{area}.json").read_bytes())["series"]
+                self.assertEqual(before, {name: after[name] for name in before})
+                self.assertIn("supply", after)
+
+    def test_keep_partial_years_and_unusual_signs(self):
+        def series(area):
+            return json.loads((self.stage / f"{area}.json").read_bytes())["series"]
+
+        lesotho = series("426")
+        self.assertEqual(lesotho["supply"]["tj"][0], 25634.986)
+        self.assertIsNone(lesotho["exports"]["tj"][0])
+        self.assertEqual(lesotho["stockChanges"]["tj"][:30], [None] * 29 + [0.12])
+        self.assertNotIn("heatExports", lesotho)
+        self.assertEqual(series("203")["heatExports"]["tj"][1999 - 1990], -150)
+        self.assertEqual(series("124")["chpNuclear"]["tj"][0], -16029)
+        self.assertEqual(series("056")["heatOnly"]["tj"][2008 - 1990], -17)
+        self.assertEqual(series("352")["heatOwnUse"]["tj"][2021 - 1990], 0.001)
+
+    def test_require_source_pins_and_observed_counts(self):
+        info = json.loads(self.audit.read_bytes())
+        source = info["inputs"]["supply"]
+        pin = source.pop("csvSha256")
+        self.audit.write_text(json.dumps(info))
+        with self.assertRaisesRegex(ValueError, "source for supply"):
+            release(self.root, self.version, self.stage)
+        source["csvSha256"] = pin
+        source["observations"] -= 1
+        self.audit.write_text(json.dumps(info))
+        with self.assertRaisesRegex(ValueError, "observation counts"):
+            release(self.root, self.version, self.stage)
